@@ -1,8 +1,7 @@
 // A small curated bookshelf. No model URL, path, or download capability.
 import { constants } from "node:fs";
-import { open, mkdir, link, unlink } from "node:fs/promises";
+import { open } from "node:fs/promises";
 import { join } from "node:path";
-import { randomUUID } from "node:crypto";
 
 export const archive = "https://www.zimmers.net/anonftp/pub/cbm/c64/manuals/";
 export const sources = {
@@ -16,7 +15,6 @@ export const sources = {
     scan: "C64_Programmers_Reference_Guide.pdf",
   },
 } as const;
-export type ManualId = keyof typeof sources;
 const limit = 2 * 1024 ** 2;
 
 export class Bookshelf {
@@ -116,40 +114,5 @@ export class Bookshelf {
       manual_id: id, matches, total_lines: lines.length,
       next_start_line: next && next < lines.length ? next + 1 : null,
     };
-  }
-
-  async fetch(id: ManualId) {
-    const destination = this.filename(id);
-    const response = await fetch(archive + sources[id].text, {
-      redirect: "error", signal: AbortSignal.timeout(30000),
-    });
-    if (!response.ok || !response.body) {
-      throw new Error(`Manual download failed: HTTP ${response.status}`);
-    }
-    const chunks: Buffer[] = [];
-    let size = 0;
-    try {
-      for await (const chunk of response.body) {
-        size += chunk.length;
-        if (size > limit) throw new Error("Manual exceeds 2 MiB");
-        chunks.push(Buffer.from(chunk));
-      }
-    } finally { if (!response.body.locked) await response.body.cancel(); }
-    const raw = Buffer.concat(chunks);
-    this.decode(raw);
-    await mkdir(this.directory, { recursive: true, mode: 0o700 });
-    const temporary = join(this.directory, `.manual-${randomUUID()}`);
-    const file = await open(temporary, "wx", 0o600);
-    try {
-      await file.writeFile(raw);
-      await file.sync();
-      await file.close();
-      // Publish without clobbering any existing file or symlink.
-      await link(temporary, destination);
-      this.cache.delete(id);
-    } finally {
-      await file.close();
-      await unlink(temporary);
-    }
   }
 }

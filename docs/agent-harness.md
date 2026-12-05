@@ -10,27 +10,20 @@ inference, authentication, disconnects, and agent restarts. See the
 
 ## Install and start
 
-Requirements: Node.js 22.19 or newer, npm, and the separately built native
-host. Run these commands from the repository root:
+Requirements: Node.js 22.19 or newer, npm, and the
+[built native host](../README.md#quick-start). From the repository root,
+run `npm ci` once, then launch the resident:
 
 ```bash
-npm ci
-npm run check
-npm test
+./scripts/c64-pi
 ```
 
-Sign in, choose a model, and start the resident:
+In Pi, use `/login` to sign in and `/model` to choose a model that supports
+images and function tools. Then enter a task.
 
-```bash
-npm run agent -- login --provider openai
-npm run agent -- models --provider openai
-./scripts/c64-pi --model openai/MODEL_ID --thinking medium
-```
-
-`run` connects to the existing C64 at `state/host.sock` or automatically
-starts the built `zig-out/bin/c64-host`, waits for a real video frame, and
-then begins inference. No second terminal is needed. Login, model listing,
-and manual provisioning never start the computer.
+The launcher connects to the C64 at `state/host.sock` or starts the built
+`zig-out/bin/c64-host` and waits for a video frame. No second terminal is
+needed.
 
 The C64 is a separate, persistent process: Ctrl+C, a turn/time budget, or
 resident exit does not stop it. A later run reconnects without resetting
@@ -53,34 +46,23 @@ Manual host startup remains available:
 ```bash
 mkdir -p disks state
 ./zig-out/bin/c64-host --socket state/host.sock --disks disks
-# In another terminal, with an image-capable model:
-./scripts/c64-pi --model openai/MODEL_ID --attach
+# In another terminal:
+./scripts/c64-pi --attach
 ```
 
-For OpenAI OAuth, `models` now fetches the signed-in account's visible
-choices from the public account catalog using Pi-resolved credentials, then
-filters to models Pi describes as image-capable. Pi 1.7.0's general OpenAI
-catalog is not an entitlement list. Other providers' listings are explicitly
-labeled as SDK catalog metadata, not verified account access. This lookup
-only happens for `models`, not before every run.
+Pi's `/model` picker shows catalog metadata, not verified account access.
+Use `/logout` to sign out.
 
-Use a model ID from that account list. The model must support images and
-function tools. `./scripts/c64-pi` opens stock Pi; enter a task, let the
-run settle, then enter the next task in the same conversation. `--task TEXT`
-(also accepted as a trailing prompt) starts with one task. By default Pi's
-session history continues that evening's thread; a new session starts by
-browsing the disk box. Playing and exploring count as activities in their
-own right. Pi's `openai` provider
-supports ChatGPT-plan OAuth; this is not a request for a separately billed
-API key. Provider eligibility and quotas still apply. Login delegates to
-Pi's supported OAuth implementation, supplies this app's name and a stable
-installation ID, and never prints/stores the returned credential itself.
-Pi's credential store handles persistence and refresh.
+You can also pass `--model openai/MODEL_ID` to the launcher. `--task TEXT`
+(or a trailing prompt) starts with one task.
+By default Pi's session history continues that evening's thread; a new
+session starts by browsing the disk box. Playing and exploring count as
+activities in their own right.
 
-`login` is interactive: open the displayed browser URL and complete the
-provider's flow. Selection/manual-code prompts are handled in the terminal.
-Secret/manual-code input is not echoed; retained ID-token hints are removed
-from printed sign-in links. Login does not run inference or control the C64.
+Pi's `openai` provider supports ChatGPT-plan OAuth; this is not a request
+for a separately billed API key. Provider eligibility and quotas still
+apply. Pi handles browser sign-in, credential storage, and token refresh.
+Signing in does not run inference or control the C64.
 
 ## Completely separate from your coding Pi
 
@@ -99,7 +81,6 @@ It contains its own:
 - `settings.json`: optional resident defaults, including `defaultProvider`,
   `defaultModel`, `defaultThinkingLevel`, and compaction settings.
 - `SYSTEM.md`: optional replacement character prompt.
-- `device-id`: stable installation identity for supported OAuth flows.
 - `sessions/`: private Pi conversation files.
 - `work/`: a neutral working directory, not the source-code repository.
 
@@ -114,9 +95,11 @@ A different directory is only part of the separation. `scripts/c64-pi`
 starts Pi with `--no-approve --no-context-files --no-extensions --no-mcp
 --no-skills --no-prompt-templates --no-themes --no-builtin-tools`, one
 explicit `--extension`, the C64 `--tools` allowlist, and an explicit
-`--session-dir`. `agent/launch.ts` strips inherited provider keys and
-`PI_*`/`C64_*` runtime variables before starting Pi. `settings.json` pins
-no resource packages, no automatic retries, and no cache warming.
+`--session-dir`. Only the bundled `agent/themes/c64.json` is loaded via
+`--theme`; theme discovery stays off. `agent/launch.ts` strips inherited
+provider keys and `PI_*`/`C64_*` runtime variables before starting Pi.
+`settings.json` pins no resource packages, no automatic retries, and no
+cache warming.
 
 A final `context_with_system` projection supplies exactly the character
 prompt and fixed C64 declarations, removing Pi's appended coding/working-
@@ -195,19 +178,14 @@ and operator-controlled.
 
 The original **Commodore 64 User's Guide** and **Programmer's Reference
 Guide** are available as Project 64 text transcriptions in the Zimmers
-archive. Provision them outside the agent loop:
+archive. From the repository root, run `./scripts/fetch-manuals.sh` to
+install both guides into `state/manuals/` without starting Pi. The script
+limits downloads to 2 MiB per book and does not overwrite existing files.
+For a different shelf, pass the same directory to the script and to
+`./scripts/c64-pi --manual-dir DIR`.
 
-```bash
-npm run agent -- manuals fetch users-guide
-npm run agent -- manuals fetch programmers-reference
-npm run agent -- manuals list
-```
-
-Existing local books under ignored `state/manuals/` continue to work.
-`--manual-dir DIR` changes the shelf for `run` and `manuals`. Downloaded
-bytes are preserved, bounded to 2 MiB per book, and published without
-overwriting an existing file. These historical texts are **not MIT-licensed**
-and are not committed or included in the application. Review archive notices
+These historical texts are **not MIT-licensed** or bundled with the
+application. Review archive notices
 and applicable rights before use, redistribution, or broadcast.
 
 The model can list titles/IDs/provenance, search literal phrases (ten
@@ -250,12 +228,15 @@ is provided. Loopback servers may omit a token.
 The quick endpoint uses provisional metadata: 128K context, 4096 output
 limit, text/image input, and unknown pricing represented as zero. This does
 not mean inference is free. Use `models.json` for accurate per-model limits,
-pricing, and compatibility. `models` uses the selected provider's SDK
-catalog, except for the documented OpenAI OAuth account lookup. Quick
-endpoint flags describe one supplied model, not a generic remote model-
-discovery implementation.
+pricing, and compatibility. Quick endpoint flags describe one supplied
+model, not a generic remote model-discovery implementation.
 
 ## Live activity and provider thinking
+
+The resident defaults to the C64 theme, with BASIC-style blue panels and
+lavender borders. Existing theme choices are preserved. Change **Theme**
+in `/settings`, or use `--use-theme system` to follow the terminal palette
+for one run.
 
 The terminal is stock Pi's TUI. Streaming assistant text and provider-
 exposed thinking are visible by default; `--no-thinking` hides thinking.
@@ -336,6 +317,9 @@ Avoid competing controllers.
 
 ## Verification
 
+`npm run test:host` requires the full native build and `c1541` from
+standalone VICE on PATH. The other checks don't need `c1541`.
+
 ```bash
 npm run check
 npm test
@@ -346,18 +330,14 @@ npm run test:host
 
 Unit/local-inference tests cover prompt replacement, no context/resource
 leaks, restricted tools, private session resume, budgets, uncertainty,
-manuals, Unix framing, malformed responses, bounded account listings, and
-SDK HTTP 400/429 diagnostics without retries or raw response dumps. The real-core acceptance
-uses Pi's actual Chat Completions adapter with a scripted loopback API:
+manual lookup, Unix framing, malformed responses, and SDK HTTP 400/429
+diagnostics without retries or raw response dumps. The real-core
+acceptance uses Pi's Chat Completions
+adapter with a scripted loopback API:
 manual consultation, observation, disk selection, BASIC entry/run/save,
 reset, reload, run, and fresh pixels. It checks rendered output, continuing
 frames while inference is delayed, preserved originals, and host survival
-when the agent exits. An additional real-core test exercises automatic CLI
-startup, video readiness, process survival, and reconnect without reset.
-These tests use no paid inference or account credentials.
-
-Separately from fixtures, the operator completed account sign-in and a live
-account-specific model listing succeeded. A real request for `gpt-4.1-mini`
-was rejected as unsupported (`model_not_found`); the CLI now preserves that
-diagnostic. The operator has also received streamed model text; sustained
-real-provider resident operation is still being validated.
+when the agent exits. An additional real-core test exercises automatic
+startup via `scripts/c64-pi`, video readiness, and reconnect without reset.
+These tests use no paid inference or account credentials. See
+[verification results](results.md#pi-sdk-resident) for live-account limits.

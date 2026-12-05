@@ -1,5 +1,4 @@
 // Operator profile helpers. Stock Pi owns conversation/session lifecycles.
-import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { mkdir, lstat, open } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
@@ -41,13 +40,4 @@ export async function loadPrompt(path: string) {
     if (!text.trim()) throw new Error("Prompt must not be empty");
     return text;
   } finally { await file.close(); }
-}
-
-export async function modelRuntime(directory: string) {
-  return ModelRuntime.create({
-    authPath: join(directory, "auth.json"),
-    modelsPath: join(directory, "models.json"),
-    modelsStorePath: join(directory, "models-store.json"),
-    allowModelNetwork: false,
-  });
 }

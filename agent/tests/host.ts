@@ -129,7 +129,7 @@ try {
   }
   await sleep(3200);
   const boot = await controller.observe();
-  agent = spawn(process.execPath, ["--import", "tsx", "agent/cli.ts", "run",
+  agent = spawn("./scripts/c64-pi", [
     "--agent-dir", join(output, "config"), "--model", "fixture",
     "--base-url", api.url, "--token-env", "C64_FIXTURE_TOKEN",
     "--socket", socket, "--manual-dir", manuals, "--max-turns", "12",

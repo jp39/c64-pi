@@ -16,7 +16,7 @@ application of Pi, not a second model/provider framework.
 | Native startup, socket framing, input expiry/receipts | C64 adapter/host |
 | Private config and explicit resource/tool selection | Resident application |
 | Turn/time budget and uncertain-action stop | Resident safety policy |
-| Credential/body filtering at terminal output | One CLI privacy boundary |
+| Credential/body filtering for resident diagnostics | `agent/diagnostics.ts` |
 
 `scripts/c64-pi` starts stock Pi with its normal editor, task lifecycle,
 session picker/resume, model controls, and compaction. It does not implement
@@ -31,52 +31,15 @@ character prompt. Tool declarations include only the fixed C64 bookshelf and
 controls. Session start rejects a working directory or persistent session
 outside the resident profile and scans resumed history for non-C64 calls.
 
-The small login UI passes Pi's notifications/prompts between the terminal
-and `runtime.login()`. Installation-ID persistence identifies this app; Pi
-constructs the OAuth host URI and owns all protocol and credential work.
-No coding-agent tokens are copied and no SDK internals are patched.
-
-## One known compatibility gap: ChatGPT account model listing
-
-Pi 1.7.0's OpenAI provider uses a static model catalog. Inspection found:
-
-- `Provider.getModels()` returns known catalog metadata.
-- `Models.getAvailable()` checks provider auth configuration and applies
-  provider-defined filters; it does not promise per-account entitlement.
-- The OpenAI provider has no `refreshModels` implementation. Its OAuth filter
-  excludes classifier models, but does not query ChatGPT account choices.
-
-Calling `runtime.refresh()` therefore cannot turn this particular provider's
-static list into the account catalog. Previously the CLI mislabeled that
-list as usable account choices, causing a rejected model recommendation.
-
-`agent/catalog.ts` is the only compatibility workaround. On an explicit
-`models --provider openai` command using OAuth, it makes one bounded,
-read-only GET to the documented public `/v1/models` endpoint. Authentication
-is still resolved/refreshed through Pi's `runtime.getAuth()`. It keeps
-visible entries in server order and the CLI intersects them with Pi's
-image-capable model metadata. It never follows redirects, falls back to
-static choices, implements auth/refresh, or runs probe inference.
-
-This lookup is **not** performed before every run. Model requests and their
-rejections remain Pi's responsibility. The provider remains authoritative:
-a catalog entry is not a permanent guarantee against later quota/access
-changes. Other providers use SDK listing and are labeled as catalog entries,
-not verified account entitlements.
-
-Upstream follow-up: OpenAI account-aware listing belongs in Pi's provider
-`refreshModels`/availability implementation. Once Pi offers that contract,
-replace this workaround with the SDK call. No upstream change/issue has
-been submitted and no dependency update is assumed in this audit.
-
-Reference: https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference
+Pi's built-in `/login`, `/logout`, and `/model` handle authentication and
+model selection. No coding-agent tokens are copied and no SDK internals
+are patched. Manual downloads happen outside Pi via
+`scripts/fetch-manuals.sh`; the resident only reads the local shelf.
 
 ## Errors: preserve SDK information, not our own interpretation
 
-Removed the provider-code explanation table and separate login-error mapper.
-Removed the catch-all instruction to check configuration/login/host for
-unrelated failures. An inference failure now carries Pi's `errorMessage` to
-the CLI rather than replacing it with a generic exception.
+Pi reports inference failures with its original diagnostics. The resident
+does not substitute generic login or host advice for unrelated errors.
 
 `agent/diagnostics.ts` is one output privacy filter. It retains SDK wording,
 status, and public error message/code, omits the rest of JSON/HTML response
@@ -106,8 +69,8 @@ operator-facing stock Pi feature, not a model capability.
 
 Local tests exercise Pi's real provider adapter, including HTTP 400 and 429
 responses. They assert SDK diagnostics without raw response fields and one
-request. Other coverage checks account-catalog bounds/no fallback, prompt and
-bookshelf bounds, tool schemas, and native typing batches. A stock-Pi
+request. Other coverage checks prompt and bookshelf bounds, tool schemas,
+and native typing batches. A stock-Pi
 interactive smoke (outside the committed tests) verifies task-to-task
 continuation, `/new`, `/resume`, abort, `/reload`, isolation from inherited
 keys/context, and unchanged tools. Real-core tests cover native startup.

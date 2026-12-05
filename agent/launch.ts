@@ -2,7 +2,6 @@
 import { spawn } from "node:child_process";
 import { lstat, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Controller } from "./controller.ts";
 import { createTools } from "./tools.ts";
 import { Bookshelf } from "./manuals.ts";
@@ -50,7 +49,7 @@ function budget(value: string | undefined, maximum: number) {
   return count;
 }
 
-export async function launch(argv: string[]) {
+async function launch(argv: string[]) {
   const { options, args } = split(argv);
   const directory = await prepareDirectory(options.get("--agent-dir") ??
     defaultDir());
@@ -86,7 +85,8 @@ export async function launch(argv: string[]) {
   let saved: Record<string, any> = {};
   try { saved = JSON.parse(await readFile(settingsPath, "utf8")); }
   catch (error: any) { if (error.code !== "ENOENT") throw error; }
-  const settings = { quietStartup: true, hideThinkingBlock: false, ...saved,
+  const settings = { quietStartup: true, hideThinkingBlock: false,
+    theme: "c64", ...saved,
     packages: [], extensions: [], skills: [], prompts: [],
     defaultTools: names, enableAnalytics: false, cacheWarming: "off",
     retry: { enabled: false, provider: { maxRetries: 0, timeoutMs: 90000 } },
@@ -152,10 +152,13 @@ export async function launch(argv: string[]) {
   }
   const extension = join(root, "agent/c64-extension.ts");
   await import(extension); // Syntax/import failures must not silently drop it.
+  // Keep discovery off; load only the bundled, declarative palette.
+  const theme = join(root, "agent/themes/c64.json");
   const restrictions = ["--agent-dir", directory, "--session-dir",
     join(directory, "sessions"), "--no-approve", "--no-context-files",
     "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates",
-    "--no-themes", "--no-builtin-tools", "--extension", extension,
+    "--no-themes", "--theme", theme, "--no-builtin-tools",
+    "--extension", extension,
     "--system-prompt", promptPath, "--tools", names.join(",")];
   const executable = join(root,
     "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
@@ -179,8 +182,9 @@ export async function launch(argv: string[]) {
   }
 }
 
-if (process.argv[1] &&
-    resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  launch(process.argv.slice(2)).then((code) => { process.exitCode = code; },
-    (error) => { console.error(diagnostic(error)); process.exitCode = 1; });
+try {
+  process.exitCode = await launch(process.argv.slice(2));
+} catch (error) {
+  console.error(diagnostic(error));
+  process.exitCode = 1;
 }

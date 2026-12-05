@@ -17,14 +17,14 @@ const api = await apiFixture(() => []);
 let pid: number | undefined;
 
 async function run(attach = false) {
-  const args = ["--import", "tsx", "agent/cli.ts", "run", "--model", "fixture",
+  const args = ["--model", "fixture",
     "--base-url", api.url, "--token-env", "C64_FIXTURE_TOKEN",
     "--agent-dir", join(output, "config"), "--socket", socket,
     "--disks", join(output, "originals"),
     "--disk-state", join(output, "working"),
     "--mute", "--ephemeral", "--task", "Look at the computer."];
   if (attach) args.push("--attach");
-  const child = spawn(process.execPath, args, { cwd: root,
+  const child = spawn("./scripts/c64-pi", args, { cwd: root,
     env: { ...process.env, SDL_VIDEODRIVER: "dummy", SDL_AUDIODRIVER: "dummy",
       C64_FIXTURE_TOKEN: "fixture-secret" },
     stdio: ["ignore", "pipe", "pipe"] });
