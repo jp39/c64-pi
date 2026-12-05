@@ -1,7 +1,6 @@
 // Scripted local inference: exercises Pi's real adapter without an account.
 import { createServer } from "node:http";
 import { once } from "node:events";
-import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 
 export interface Call { name: string; args: Record<string, unknown> }
 type FixtureReply = Call[] | { status: number; body: unknown };
@@ -54,16 +53,6 @@ export async function apiFixture(
   const port = (server.address() as { port: number }).port;
   return { requests, failures, url: `http://127.0.0.1:${port}/v1`,
     close: () => new Promise<void>((done) => server.close(() => done())) };
-}
-
-export async function fixtureModel(runtime: ModelRuntime, url: string) {
-  runtime.registerProvider("fixture", {
-    api: "openai-completions", baseUrl: url,
-    models: [{ id: "fixture", name: "Fixture", reasoning: false,
-      input: ["text", "image"], contextWindow: 128000, maxTokens: 1024,
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
-  });
-  await runtime.setRuntimeApiKey("fixture", "fixture-secret");
 }
 
 export const png = Buffer.from(

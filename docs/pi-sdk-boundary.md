@@ -35,7 +35,12 @@ outside the resident profile and scans resumed history for non-C64 calls.
 
 Pi's built-in `/login`, `/logout`, and `/model` handle authentication and
 model selection. No coding-agent tokens are copied and no SDK internals
-are patched. Manual downloads happen outside Pi via
+are changed on disk. A narrow runtime import adapter rewrites only the
+interactive quit hint so it prints `scripts/c64-pi --session ...`, preserving
+the profile/machine options instead of suggesting a bare coding-Pi command.
+`agent/pi-exit-hint.mjs` checks the pinned call site and fails explicitly if
+it changes. This is the one SDK compatibility shim, not a provider/auth patch.
+Manual downloads happen outside Pi via
 `scripts/fetch-manuals.sh`; the resident only reads the local shelf.
 
 ## Errors: preserve SDK information, not our own interpretation
@@ -55,7 +60,7 @@ uncertain native command remains a distinct stop condition with a command
 ID, because replaying a physical action is a C64 safety issue, not a model
 provider policy.
 
-## Verification
+## Rendering and safety
 
 Stock Pi renders streaming text, thinking, tool calls/results, turns, and
 compaction. Thinking is visible by default (`--no-thinking` hides it). C64
@@ -69,15 +74,6 @@ operator time/turn limits, and an immediate stop after an uncertain native
 mutation. C64/bookshelf tools are the only model tools. `!` remains an
 operator-facing stock Pi feature, not a model capability.
 
-Local tests exercise Pi's real provider adapter, including HTTP 400 and 429
-responses. They assert SDK diagnostics without raw response fields and one
-request. Other coverage checks prompt and bookshelf bounds, tool schemas,
-and native typing batches. A stock-Pi
-interactive smoke (outside the committed tests) verifies task-to-task
-continuation, `/new`, `/resume`, abort, `/reload`, isolation from inherited
-keys/context, and unchanged tools. Real-core tests cover native startup.
-
-Real-core regression uses temporary disks/state and scripted loopback
-inference, not the operator's C64 or downloaded software shelf. It checks
-BASIC save/reset/reload, model-initiated power changes, and reuse without a
-reset. No real inference or account credentials are needed.
+See [verification](results.md) for automated coverage and manually checked
+interactive behavior. Tests use disposable state and scripted loopback
+inference, not the operator's C64 or real account credentials.

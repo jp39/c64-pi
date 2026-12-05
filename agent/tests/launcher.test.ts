@@ -49,15 +49,17 @@ const { createServer } = require('node:net');
 const args = process.argv.slice(2);
 const path = args[args.indexOf('--socket') + 1];
 const image = Buffer.from('${png.toString("base64")}', 'base64');
+let observations = 0;
 const server = createServer(socket => {
   let input = '';
   socket.on('data', part => {
     input += part;
     if (!input.endsWith('\\n')) return;
     const request = JSON.parse(input);
-    const bytes = request.op === 'observe' ? image : Buffer.alloc(0);
+    const videoReady = request.op === 'observe' && ++observations > 1;
+    const bytes = videoReady ? image : Buffer.alloc(0);
     const metadata = { version: 1, id: request.id, ok: true,
-      host_pid: process.pid, state: { pid: process.pid,
+      host_pid: process.pid, state: { pid: process.pid, observations,
         token: !!(process.env.C64_TEST_API_TOKEN || process.env.C64_COMPATIBLE),
       },
       image: { byte_length: bytes.length } };
@@ -89,8 +91,11 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       process.kill(first.pid!, "SIGKILL");
     });
 
-    assert.equal((await controller.status()).pid, first.pid);
-    assert.equal((await controller.status()).token, false);
+    const status = await controller.status();
+    assert.equal(status.pid, first.pid);
+    assert.equal(status.observations, 2,
+      "A listening socket without video must not finish startup");
+    assert.equal(status.token, false);
     assert.deepEqual((await controller.observe()).image, png);
     assert.deepEqual(await ensureHost(controller, options), { started: false });
     assert.deepEqual(await ensureHost(controller, { attach: true }),

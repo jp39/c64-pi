@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Controller, CommandUncertain, type Metadata } from "../controller.ts";
+import { Controller, type Metadata } from "../controller.ts";
 import { Bookshelf } from "../manuals.ts";
 import { createTools } from "../tools.ts";
 import { defaultPrompt, loadPrompt } from "../profile.ts";
@@ -11,18 +11,14 @@ import { png } from "./fixture.ts";
 
 class FakeController extends Controller {
   actions: string[] = [];
-  uncertain = false;
   constructor() { super("unused"); }
-  override async request(op: string) {
+  override async request(_op: string) {
     return { metadata: { version: 1, epoch: 0, image: { sequence: 1 },
       state: { typing: false }, disks: [] },
     image: png, audio: Buffer.alloc(0) };
   }
   override async command(op: string): Promise<Metadata> {
     this.actions.push(op);
-    if (this.uncertain && op === "type") {
-      throw new CommandUncertain("a".repeat(32));
-    }
     return { command: { status: "applied" } };
   }
 }
@@ -70,6 +66,16 @@ test("bookshelf: literal search, ranges, bounded excerpts, no symlinks",
     await symlink(privateFile, shelf.filename("programmers-reference"));
     await assert.rejects(shelf.read("programmers-reference"));
     assert.equal((await shelf.list())[1].available, false);
+
+    // A fresh shelf must bound actual content, not just the line count.
+    await writeFile(shelf.filename("users-guide"), "X".repeat(12001));
+    const excerpt = await new Bookshelf(dir).read("users-guide");
+    assert.equal(excerpt.text.length, 12000);
+    assert.equal(excerpt.truncated, true);
+
+    await writeFile(shelf.filename("users-guide"),
+      Buffer.alloc(2 * 1024 ** 2 + 1, 65));
+    await assert.rejects(new Bookshelf(dir).read("users-guide"), /2 MiB/);
   });
 
 test("observation requires an explicit text boolean", async (t) => {

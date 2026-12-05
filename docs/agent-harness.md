@@ -6,7 +6,7 @@ conversation history, tool orchestration, and compaction. Our adapter owns
 only C64 controls, the bookshelf, the character, and session boundaries.
 The real-time Zig host remains a separate process and keeps running during
 inference, authentication, disconnects, and agent restarts. See the
-[SDK ownership audit and single compatibility gap](pi-sdk-boundary.md).
+[SDK ownership and compatibility boundary](pi-sdk-boundary.md).
 
 ## Install and start
 
@@ -58,9 +58,9 @@ Use `/logout` to sign out.
 
 You can also pass `--model openai/MODEL_ID` to the launcher. `--task TEXT`
 (or a trailing prompt) starts with one task.
-By default Pi's session history continues that evening's thread; a new
-session starts by browsing the disk box. Playing and exploring count as
-activities in their own right.
+Use `--continue` or `--resume` to revisit an evening's conversation.
+A new conversation does not reset the computer. Playing and exploring
+count as activities in their own right.
 
 Pi's `openai` provider supports ChatGPT-plan OAuth; this is not a request
 for a separately billed API key. Provider eligibility and quotas still
@@ -91,8 +91,9 @@ It contains its own:
 credentials and conversations. The adapter does not use the inherited
 `PI_CODING_AGENT_DIR` to choose its config. It refuses the normal
 `~/.pi/agent` directory to protect your coding setup. Directories need
-owner-only permissions. Provider environment variables remain available as
-normal; separate config is not an environment-variable or OS sandbox.
+owner-only permissions. Inherited provider keys are stripped from the Pi
+child; configure this profile's authentication or explicitly select a token
+with `--token-env` for a compatible endpoint. This is not an OS sandbox.
 
 A different directory is only part of the separation. `scripts/c64-pi`
 starts Pi with `--no-approve --no-context-files --no-extensions --no-mcp
@@ -180,8 +181,8 @@ calls per assistant response. Disk contents must be discovered through the
 C64. Normal keyboard-entered C64 programs can use the computer's own BASIC
 and hardware; there is no privileged host-side memory shortcut.
 
-The current Pi SDK message interface supports text/images, not the earlier
-optional Chat API audio input. The resident is therefore **screen-only**:
+The current Pi SDK message interface supports text/images, not audio input.
+The resident is therefore **screen-only**:
 no fake `listen` tool or discarded audio attachment. Host audio playback,
 PCM capture, and the standalone audio client remain available to humans.
 Audio input can be added when a supported SDK message/provider path exists.
@@ -334,7 +335,7 @@ Private Pi session files can contain task text, tool arguments, screenshots,
 model messages/reasoning, and summaries. They are **not public broadcast
 logs**. Protect them like other private conversations. API credentials are
 kept in the separate Pi credential store, never supplied to model tools or
-messages. Public assistant text is printed normally. Operator stderr also
+messages. Public assistant text is printed normally. The operator TUI also
 shows provider-exposed thinking by default, and tool-result text only with
 `--verbose`, as described above. Raw provider bodies, encrypted
 reasoning, credentials, and raw error responses are never intentionally
@@ -375,27 +376,7 @@ Avoid competing controllers.
 
 ## Verification
 
-`npm run test:host` requires the full native build and `c1541` from
-standalone VICE on PATH. The other checks don't need `c1541`.
-
-```bash
-npm run check
-npm test
-npm run test:host
-./scripts/check-style.sh
-./scripts/zig build test
-```
-
-Unit/local-inference tests cover prompt replacement, no context/resource
-leaks, restricted tools, private session resume, budgets, uncertainty,
-manual lookup, Unix framing, malformed responses, and SDK HTTP 400/429
-diagnostics without retries or raw response dumps. The real-core
-acceptance uses Pi's Chat Completions
-adapter with a scripted loopback API:
-manual consultation, observation, disk selection, BASIC entry/run/save,
-reset, reload, run, and fresh pixels. It checks rendered output, continuing
-frames while inference is delayed, preserved originals, and host survival
-when the agent exits. An additional real-core test exercises automatic
-startup via `scripts/c64-pi`, video readiness, and reconnect without reset.
-These tests use no paid inference or account credentials. See
-[verification results](results.md#pi-sdk-resident) for live-account limits.
+See [verification](results.md) for check commands, suite coverage, and
+known limits. Tests use disposable state and scripted loopback inference,
+not paid inference or account credentials. Real-core resident tests need
+the full native build and `c1541` from standalone VICE on PATH.

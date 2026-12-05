@@ -1,7 +1,7 @@
 // Only operator setup lives here. Stock Pi owns the interactive application.
 import { spawn } from "node:child_process";
 import { lstat, readFile, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { Controller } from "./controller.ts";
 import { createTools } from "./tools.ts";
 import { Bookshelf } from "./manuals.ts";
