@@ -1,4 +1,4 @@
-# An LLM living inside a Commodore 64
+# READY. — An LLM living inside a Commodore 64
 
 ## Premise
 

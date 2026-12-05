@@ -1,6 +1,7 @@
 {
-  "name": "c64-resident",
+  "name": "ready-dot64",
   "version": "0.1.0",
+  "description": "An AI resident plays games, explores disks, and writes programs on a real-time Commodore 64 emulator.",
   "private": true,
   "type": "module",
   "license": "MIT",

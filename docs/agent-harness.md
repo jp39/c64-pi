@@ -1,4 +1,4 @@
-# The garage resident: Pi SDK
+# READY. — The garage resident
 
 The resident is a small TypeScript application built on the Pi SDK, not a
 second hand-written agent framework. Pi owns model/provider adapters, OAuth,
