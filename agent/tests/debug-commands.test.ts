@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile, rm, stat } from "node:fs/promises";
 import { dirname } from "node:path";
+import { getCapabilities, setCapabilities }
+  from "@earendil-works/pi-tui";
 import type { ExtensionAPI, ExtensionCommandContext }
   from "@earendil-works/pi-coding-agent";
 import { Controller, RemoteError } from "../controller.ts";
@@ -54,6 +56,11 @@ function fixture() {
 
 test("preview commands read tools without emitting model messages",
   async (t) => {
+    // Exercise the saved-PNG fallback regardless of the developer's terminal.
+    const capabilities = getCapabilities();
+    setCapabilities({ ...capabilities, images: null });
+    t.after(() => setCapabilities(capabilities));
+
     const { commands, ctx, calls, lines, notices } = fixture();
     assert.deepEqual([...commands.keys()], ["c64"]);
     const command = commands.get("c64")!;
