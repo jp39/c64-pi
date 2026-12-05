@@ -1,0 +1,95 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile, rm, symlink } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Controller, CommandUncertain, type Metadata } from "../controller.ts";
+import { Bookshelf } from "../manuals.ts";
+import { createTools } from "../tools.ts";
+import { defaultPrompt, loadPrompt } from "../profile.ts";
+import { png } from "./fixture.ts";
+
+class FakeController extends Controller {
+  actions: string[] = [];
+  uncertain = false;
+  constructor() { super("unused"); }
+  override async request(op: string) {
+    return { metadata: { version: 1, epoch: 0, image: { sequence: 1 },
+      state: { typing: false }, disks: [] },
+    image: png, audio: Buffer.alloc(0) };
+  }
+  override async command(op: string): Promise<Metadata> {
+    this.actions.push(op);
+    if (this.uncertain && op === "type") {
+      throw new CommandUncertain("a".repeat(32));
+    }
+    return { command: { status: "applied" } };
+  }
+}
+
+async function temporary(t: any) {
+  const dir = await mkdtemp(join(tmpdir(), "c64-pi-test-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+test("garage prompt and complete replacement from a UTF-8 file", async (t) => {
+  const text = await loadPrompt(defaultPrompt);
+  assert.ok(text.startsWith("You are an '80s kid."));
+  assert.ok(!text.toLowerCase().includes("emulator"));
+  const dir = await temporary(t);
+  const path = join(dir, "story.md");
+
+  await writeFile(path, "A different evening.\n");
+  assert.equal(await loadPrompt(path), "A different evening.\n");
+  for (const raw of [Buffer.from(" "), Buffer.from([255]),
+    Buffer.alloc(65537, 65)]) {
+    await writeFile(path, raw);
+    await assert.rejects(loadPrompt(path));
+  }
+});
+
+test("bookshelf: literal search, ranges, bounded excerpts, no symlinks",
+  async (t) => {
+    const dir = await temporary(t);
+    const shelf = new Bookshelf(dir);
+    await writeFile(shelf.filename("users-guide"),
+      "Contents\nSAVE your work\nLOAD a disk\nSAVE   again\n");
+
+    const matches = await shelf.search("users-guide", "save");
+    assert.deepEqual(matches.matches.map((m) => m.line), [2, 4]);
+    assert.equal((await shelf.search("users-guide", ".*")).matches.length, 0);
+    assert.equal((await shelf.read("users-guide", 2, 2)).text,
+      "SAVE your work\nLOAD a disk");
+    await assert.rejects(shelf.read("../../outside"));
+    await assert.rejects(shelf.read("users-guide", 0));
+    await assert.rejects(shelf.read("users-guide", 1, 121));
+
+    const privateFile = join(dir, "private");
+    await writeFile(privateFile, "Do not expose");
+    await symlink(privateFile, shelf.filename("programmers-reference"));
+    await assert.rejects(shelf.read("programmers-reference"));
+    assert.equal((await shelf.list())[1].available, false);
+  });
+
+test("tools reject additional properties and out-of-range controls",
+  async (t) => {
+    const controller = new FakeController();
+    const tools = createTools(controller, new Bookshelf(await temporary(t)),
+      () => assert.fail("Not a transport failure"));
+    const byName = new Map(tools.map((tool) => [tool.name, tool]));
+    for (const name of ["bash", "read", "write", "codemode", "fetch_manual"]) {
+      assert.equal(byName.has(name), false);
+    }
+    for (const [name, args] of [
+      ["keys", { down: ["a"], duration_ms: true }],
+      ["type", { text: "A", filename: "/etc/passwd" }],
+      ["joystick", { port: 3, buttons: [] }],
+      ["read_manual", { manual_id: "../../private" }],
+    ] as const) {
+      const output = await byName.get(name)!.execute("id", args, undefined,
+        undefined, {} as any);
+      assert.ok(JSON.stringify(output).includes("error"));
+    }
+    assert.deepEqual(controller.actions, []);
+  });

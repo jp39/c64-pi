@@ -1,0 +1,155 @@
+// The model sees only these tools. Paths and credentials are operator inputs.
+import { Type as T, type TSchema } from "typebox";
+import { Value } from "typebox/value";
+import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Controller, RemoteError } from "./controller.ts";
+import { Bookshelf, sources } from "./manuals.ts";
+
+type Result = Awaited<ReturnType<ToolDefinition["execute"]>>;
+const result = (value: unknown): Result => ({
+  content: [{ type: "text", text: JSON.stringify(value) }],
+  details: value && typeof value === "object" && "error" in value ?
+    { error: value.error } : {},
+});
+const object = (fields: Record<string, TSchema> = {}) =>
+  T.Object(fields, { additionalProperties: false });
+const integer = (minimum: number, maximum: number) =>
+  T.Integer({ minimum, maximum });
+const duration = T.Optional(integer(1, 60000));
+const names = T.Optional(T.Array(T.String({ minLength: 1, maxLength: 9 }), {
+  maxItems: 16,
+  description: "One printable ASCII key or return, runstop, restore, delete, " +
+    "home, up/down/left/right, shift, commodore, ctrl, space, f1 through f8.",
+}));
+
+export function createTools(controller: Controller, shelf: Bookshelf,
+  fatal: (error: Error) => void): ToolDefinition[] {
+  const tools: ToolDefinition[] = [];
+  const add = (name: string, description: string, parameters: TSchema,
+    fn: (args: any, signal?: AbortSignal,
+      update?: Parameters<ToolDefinition["execute"]>[3]) => Promise<Result>,
+    host = false) => {
+    tools.push({
+      name, label: name, description, parameters, executionMode: "sequential",
+      async execute(_id, args, signal, update) {
+        signal?.throwIfAborted();
+        if (!Value.Check(parameters, args)) {
+          return result({ error: "Invalid tool arguments" });
+        }
+        try { return await fn(args, signal, update); }
+        catch (error) {
+          // Expected cancellation is not a broken host. Uncertain commands
+          // deliberately do not match this branch and remain fatal.
+          if (signal?.aborted && error instanceof Error &&
+              (error.name === "AbortError" ||
+               error.message === "Host request cancelled")) throw error;
+          if (host && !(error instanceof RemoteError) &&
+              !(error instanceof RangeError)) {
+            fatal(error instanceof Error ? error : new Error("Host failure"));
+            throw error;
+          }
+          const message = error instanceof Error ? error.message :
+            "Tool failed";
+          return result({ error: message });
+        }
+      },
+    });
+  };
+  const control = (op: string, args: any, signal?: AbortSignal) =>
+    controller.command(op, args, signal).then(result);
+
+  add("observe", "Look at the television screen and its capture time.",
+    object(), async (_args, signal) => {
+      const capture = await controller.observe(signal);
+      const output = result(capture.metadata);
+      output.content.push({ type: "image", mimeType: "image/png",
+        data: capture.image.toString("base64") });
+      return output;
+    }, true);
+  add("type", "Type up to 4096 ASCII characters in ordered batches. " +
+    "Keep BASIC source lines within 80 characters. Waits for typing, NOT " +
+    "completion of LOAD or SAVE. Never replay a partly entered program.",
+    object({ text: T.String({ minLength: 1, maxLength: 4096 }) }),
+    async ({ text }, signal, update) => {
+      if (!/^[\x20-\x7e\r\n]{1,4096}$/.test(text)) {
+        throw new RangeError("Type accepts printable ASCII and line breaks");
+      }
+      let receipt = {};
+      let entered = 0;
+      while (entered < text.length) {
+        signal?.throwIfAborted();
+        let end = Math.min(entered + 256, text.length);
+        // Prefer whole lines, but do not alter/synthesize guest keystrokes.
+        const newline = text.lastIndexOf("\n", end - 1) + 1;
+        if (newline > entered && end < text.length) end = newline;
+        receipt = await controller.type(text.slice(entered, end), signal);
+        entered = end;
+        update?.({ content: [], details: { typing: {
+          entered, total: text.length,
+        } } });
+      }
+      return result({ ...receipt, typed_characters: entered });
+    }, true);
+  add("keys", "Independent down/up; down defaults to 1000 ms. Cancels typing.",
+    object({ down: names, up: names, duration_ms: duration,
+      release_all: T.Optional(T.Boolean()) }), async (args, signal) => {
+      const { down = [], up = [], release_all = false, duration_ms } = args;
+      if (!down.length && duration_ms !== undefined) {
+        throw new RangeError("Duration requires down keys");
+      }
+      return control("keys", { down, up, release_all,
+        ...(down.length ? { duration_ms: duration_ms ?? 1000 } : {}),
+      }, signal);
+    }, true);
+  const buttons = T.Array(T.Union(["up", "down", "left", "right", "fire"]
+    .map((name) => T.Literal(name))), { maxItems: 5 });
+  add("joystick", "Hold physical port controls; [] neutralizes the port.",
+    object({ port: integer(1, 2), buttons, duration_ms: duration }),
+    async ({ port, buttons, duration_ms }, signal) => {
+      if (!buttons.length && duration_ms !== undefined) {
+        throw new RangeError("Neutral joystick must omit duration");
+      }
+      return control("joystick", { port, buttons,
+        ...(buttons.length ? { duration_ms: duration_ms ?? 1000 } : {}),
+      }, signal);
+    }, true);
+  add("list_disks", "Read disk-box labels and IDs, NOT files inside disks.",
+    object(), async (_args, signal) => result((await controller.request(
+      "list_disks", {}, signal)).metadata.disks), true);
+  add("insert_disk", "Insert a persistent working disk from the disk box.",
+    object({ disk_id: T.String({ pattern: "^[0-9a-f]{64}$" }),
+      readonly: T.Optional(T.Boolean()) }),
+    (args, signal) => control("insert_disk", args, signal), true);
+  for (const [op, description] of [
+    ["eject_disk", "Eject the disk; don't interrupt a write."],
+    ["reset", "Reset the C64. Unsaved RAM is lost; disk state is kept."],
+  ]) {
+    add(op, description, object(),
+      (args, signal) => control(op, args, signal), true);
+  }
+  add("status", "Check keyboard, joystick, disk, and typing state.", object(),
+    async (_args, signal) => result(await controller.status(signal)), true);
+  add("wait", "Let the computer run for up to five seconds.",
+    object({ milliseconds: integer(0, 5000) }), async (args, signal) => {
+      const { milliseconds } = args;
+      await sleep(milliseconds, undefined, { signal });
+      return result({ waited_ms: milliseconds });
+    });
+
+  const manual = T.Union(Object.keys(sources).map((id) => T.Literal(id)));
+  const start = T.Optional(integer(1, 100000));
+  add("list_manuals", "See which Commodore books are on the shelf.", object(),
+    async () => result(await shelf.list()));
+  add("search_manual", "Find a literal phrase; get transcription line numbers.",
+    object({ manual_id: manual,
+      query: T.String({ minLength: 1, maxLength: 120 }),
+      start_line: start }), async ({ manual_id, query, start_line }) =>
+      result(await shelf.search(manual_id, query, start_line)));
+  add("read_manual", "Open a book at transcription lines, NOT printed pages.",
+    object({ manual_id: manual, start_line: start,
+      line_count: T.Optional(integer(1, 120)) }),
+    async ({ manual_id, start_line, line_count }) =>
+      result(await shelf.read(manual_id, start_line, line_count)));
+  return tools;
+}

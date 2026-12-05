@@ -1,0 +1,186 @@
+// Only operator setup lives here. Stock Pi owns the interactive application.
+import { spawn } from "node:child_process";
+import { lstat, readFile, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Controller } from "./controller.ts";
+import { createTools } from "./tools.ts";
+import { Bookshelf } from "./manuals.ts";
+import { ensureHost } from "./host.ts";
+import { defaultDir, defaultPrompt, loadPrompt, prepareDirectory }
+  from "./profile.ts";
+import { diagnostic } from "./diagnostics.ts";
+
+const root = resolve(import.meta.dirname, "..");
+const fixed = new Set(["--session-dir", "--extension", "-e", "--tools", "-t",
+  "--exclude-tools", "-xt", "--skill", "--prompt-template", "--theme",
+  "--append-system-prompt", "--approve", "-a", "--interactive"]);
+const values = new Set(["--agent-dir", "--socket", "--disks", "--disk-state",
+  "--manual-dir", "--system-prompt", "--task", "--seconds", "--max-turns",
+  "--base-url", "--api", "--token-env"]);
+const switches = new Set(["--attach", "--mute", "--no-thinking",
+  "--show-thinking", "--ephemeral"]);
+
+function split(argv: string[]) {
+  const options = new Map<string, string>();
+  const args: string[] = [];
+  for (let i = 0; i < argv.length; i++) {
+    const [name, inline] = argv[i].split(/=(.*)/s);
+    if (fixed.has(name)) {
+      throw new Error(`${name} is fixed by the C64 launcher`);
+    }
+    if (values.has(name)) {
+      const value = inline ?? argv[++i];
+      if (!value || value.startsWith("--")) {
+        throw new Error(`${name} requires a value`);
+      }
+      options.set(name, value);
+    } else if (switches.has(name)) options.set(name, "1");
+    else args.push(argv[i]);
+  }
+  return { options, args };
+}
+
+function budget(value: string | undefined, maximum: number) {
+  if (value === undefined || value === "infinite") return Infinity;
+  const count = Number(value);
+  if (!Number.isInteger(count) || count < 1 || count > maximum) {
+    throw new Error(`Run budget must be 1..${maximum}, or infinite`);
+  }
+  return count;
+}
+
+export async function launch(argv: string[]) {
+  const { options, args } = split(argv);
+  const directory = await prepareDirectory(options.get("--agent-dir") ??
+    defaultDir());
+  for (const child of ["work", "sessions"]) {
+    if (!(await lstat(join(directory, child))).isDirectory()) {
+      throw new Error("Resident work/session directories cannot be symlinks");
+    }
+  }
+  let promptPath = options.get("--system-prompt");
+  if (!promptPath) {
+    try { await lstat(join(directory, "SYSTEM.md"));
+      promptPath = join(directory, "SYSTEM.md"); }
+    catch (error: any) {
+      if (error.code !== "ENOENT") throw error;
+      promptPath = defaultPrompt;
+    }
+  }
+  promptPath = resolve(promptPath);
+  await loadPrompt(promptPath); // Reject missing/invalid prompts before Pi.
+  const seconds = budget(options.get("--seconds"), 86400);
+  const turns = budget(options.get("--max-turns"), 1000);
+  const socket = resolve(options.get("--socket") ??
+    join(root, "state/host.sock"));
+  const manuals = resolve(options.get("--manual-dir") ??
+    join(root, "state/manuals"));
+  const controller = new Controller(socket);
+  const names = createTools(controller, new Bookshelf(manuals), () => {})
+    .map((tool) => tool.name);
+
+  // Existing auth/models and UI preferences stay in this profile. Resource
+  // discovery and automatic retries are deliberately fixed for the resident.
+  const settingsPath = join(directory, "settings.json");
+  let saved: Record<string, any> = {};
+  try { saved = JSON.parse(await readFile(settingsPath, "utf8")); }
+  catch (error: any) { if (error.code !== "ENOENT") throw error; }
+  const settings = { quietStartup: true, hideThinkingBlock: false, ...saved,
+    packages: [], extensions: [], skills: [], prompts: [],
+    defaultTools: names, enableAnalytics: false, cacheWarming: "off",
+    retry: { enabled: false, provider: { maxRetries: 0, timeoutMs: 90000 } },
+    transport: "sse" };
+  if (options.has("--no-thinking")) settings.hideThinkingBlock = true;
+  if (options.has("--show-thinking")) settings.hideThinkingBlock = false;
+  await writeFile(settingsPath, JSON.stringify(settings, null, 2) + "\n",
+    { mode: 0o600 });
+
+  // Inherited coding-agent provider keys, endpoint overrides, debug logs,
+  // runtime injection, and Pi profile variables must not configure this Pi.
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
+    !/TOKEN|SECRET|PASSWORD|CREDENTIAL|API_KEY|PRIVATE_KEY|AUTHORIZATION/i
+      .test(name) && !name.endsWith("_BASE_URL") &&
+    !name.startsWith("PI_") && !name.startsWith("C64_") &&
+    !["NODE_OPTIONS", "NODE_PATH"].includes(name)));
+  Object.assign(env, { PI_OFFLINE: "1", C64_PI_PROFILE: directory,
+    C64_HOST_SOCKET: socket, C64_MANUAL_DIR: manuals,
+    C64_SYSTEM_PROMPT: promptPath, C64_VERBOSE: args.includes("--verbose") ?
+      "1" : "0", C64_SECONDS: String(seconds), C64_MAX_TURNS: String(turns) });
+
+  if (options.has("--base-url")) {
+    const url = new URL(options.get("--base-url")!);
+    const local = ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+    if (url.username || url.password || url.search || url.hash ||
+        (url.protocol !== "https:" && !(local && url.protocol === "http:"))) {
+      throw new Error("Use HTTPS or loopback HTTP, without URL secrets");
+    }
+    const index = args.indexOf("--model");
+    const model = index >= 0 ? args[index + 1] :
+      args.find((arg) => arg.startsWith("--model="))?.slice(8);
+    if (!model) throw new Error("Compatible endpoints require --model");
+    const api = options.get("--api") ?? "chat-completions";
+    if (!["chat-completions", "responses"].includes(api)) {
+      throw new Error("Unknown compatible API type");
+    }
+    const token = process.env[options.get("--token-env") ?? "OPENAI_API_KEY"];
+    if (!token && !local) throw new Error("Set the API token environment");
+    env.C64_COMPATIBLE = JSON.stringify({ model,
+      baseUrl: url.toString().replace(/\/$/, ""), token: token ?? "local",
+      api: api === "responses" ? "openai-responses" : "openai-completions" });
+    args.push("--provider", "c64-compatible");
+  }
+  if (options.has("--ephemeral")) args.push("--no-session");
+  if (options.has("--task")) args.push(options.get("--task")!);
+  if (!process.stdin.isTTY && !args.some((arg) => arg.startsWith("--mode"))) {
+    args.push("--print");
+  }
+
+  const informational = args.some((arg) =>
+    ["--help", "-h", "--list-models", "--export"].includes(arg));
+  if (!informational) {
+    const host = await ensureHost(controller, {
+      attach: options.has("--attach"), mute: options.has("--mute"), root,
+      disks: resolve(options.get("--disks") ?? join(root, "disks")),
+      diskState: resolve(options.get("--disk-state") ??
+        join(root, "state/disks")),
+    });
+    if (host.started) {
+      console.error(`Started C64 host (PID ${host.pid}). Log: ${host.log}`);
+    } else console.error("Connected to the running C64 host.");
+    console.error(`System prompt: ${promptPath}`);
+  }
+  const extension = join(root, "agent/c64-extension.ts");
+  await import(extension); // Syntax/import failures must not silently drop it.
+  const restrictions = ["--agent-dir", directory, "--session-dir",
+    join(directory, "sessions"), "--no-approve", "--no-context-files",
+    "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates",
+    "--no-themes", "--no-builtin-tools", "--extension", extension,
+    "--system-prompt", promptPath, "--tools", names.join(",")];
+  const executable = join(root,
+    "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
+  const child = spawn(process.execPath,
+    [executable, ...args, ...restrictions], {
+    cwd: join(directory, "work"), env, stdio: "inherit",
+  });
+  const interrupt = () => child.kill("SIGINT");
+  const terminate = () => child.kill("SIGTERM");
+  process.on("SIGINT", interrupt);
+  process.on("SIGTERM", terminate);
+  try {
+    return await new Promise<number>((resolve, reject) => {
+      child.once("error", reject);
+      child.once("exit", (code, signal) => resolve(code ??
+        (signal === "SIGINT" ? 130 : 143)));
+    });
+  } finally {
+    process.removeListener("SIGINT", interrupt);
+    process.removeListener("SIGTERM", terminate);
+  }
+}
+
+if (process.argv[1] &&
+    resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  launch(process.argv.slice(2)).then((code) => { process.exitCode = code; },
+    (error) => { console.error(diagnostic(error)); process.exitCode = 1; });
+}
