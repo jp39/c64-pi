@@ -22,9 +22,10 @@ application of Pi, not a second model/provider framework.
 session picker/resume, model controls, and compaction. It does not implement
 a second conversation UI or model loop. `agent/c64-extension.ts` registers
 the C64 tools, enforces the prompt/tool boundary, and preserves uncertain
-command stops. `agent/launch.ts` starts or reuses the host and supplies the
-isolated profile and restrictions. The model explicitly chooses text or an
-image when it looks at the screen.
+command stops. `agent/launch.ts` supplies the isolated profile, host
+configuration, and restrictions. Dedicated power tools start and stop the
+host. The model explicitly chooses text or an image when it looks at the
+screen.
 
 The extension is a narrow Pi adapter. A final `context_with_system`
 projection keeps Pi's appended coding/working-directory context out of the
@@ -78,5 +79,5 @@ keys/context, and unchanged tools. Real-core tests cover native startup.
 
 Real-core regression uses temporary disks/state and scripted loopback
 inference, not the operator's C64 or downloaded software shelf. It checks
-BASIC save/reset/reload and automatic native startup/reconnect. No real
-inference or account credentials are needed for those regression tests.
+BASIC save/reset/reload, model-initiated power changes, and reuse without a
+reset. No real inference or account credentials are needed.

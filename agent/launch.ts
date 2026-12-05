@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { Controller } from "./controller.ts";
 import { createTools } from "./tools.ts";
 import { Bookshelf } from "./manuals.ts";
-import { ensureHost } from "./host.ts";
+import { HostPower, type HostOptions } from "./host.ts";
 import { defaultDir, defaultPrompt, loadPrompt, prepareDirectory }
   from "./profile.ts";
 import { diagnostic } from "./diagnostics.ts";
@@ -92,8 +92,18 @@ async function launch(argv: string[]) {
   const manuals = resolve(options.get("--manual-dir") ??
     join(root, "state/manuals"));
   const controller = new Controller(socket);
-  const names = createTools(controller, new Bookshelf(manuals), () => {})
-    .map((tool) => tool.name);
+  const hostOptions: HostOptions = {
+    attach: options.has("--attach"), mute: options.has("--mute"),
+    textCharset: options.has("--text-charset") ?
+      resolve(options.get("--text-charset")!) : undefined,
+    disks: resolve(options.get("--disks") ?? join(root, "disks")),
+    diskState: resolve(options.get("--disk-state") ??
+      join(root, "state/disks")),
+  };
+  const power = new HostPower(controller, hostOptions);
+  const shelf = new Bookshelf(manuals);
+  const tools = createTools(controller, shelf, () => {}, power);
+  const names = tools.map((tool) => tool.name);
 
   // Existing auth/models and UI preferences stay in this profile. Resource
   // discovery and automatic retries are deliberately fixed for the resident.
@@ -121,6 +131,7 @@ async function launch(argv: string[]) {
     !["NODE_OPTIONS", "NODE_PATH"].includes(name)));
   Object.assign(env, { PI_OFFLINE: "1", C64_PI_PROFILE: directory,
     C64_HOST_SOCKET: socket, C64_MANUAL_DIR: manuals,
+    C64_HOST_OPTIONS: JSON.stringify(hostOptions),
     C64_SYSTEM_PROMPT: promptPath, C64_RESUME_COMMAND: resumePrefix(options),
     C64_VERBOSE: args.includes("--verbose") ?
       "1" : "0", C64_SECONDS: String(seconds), C64_MAX_TURNS: String(turns) });
@@ -156,16 +167,8 @@ async function launch(argv: string[]) {
   const informational = args.some((arg) =>
     ["--help", "-h", "--list-models", "--export"].includes(arg));
   if (!informational) {
-    const host = await ensureHost(controller, {
-      attach: options.has("--attach"), mute: options.has("--mute"), root,
-      textCharset: options.get("--text-charset"),
-      disks: resolve(options.get("--disks") ?? join(root, "disks")),
-      diskState: resolve(options.get("--disk-state") ??
-        join(root, "state/disks")),
-    });
-    if (host.started) {
-      console.error(`Started C64 host (PID ${host.pid}). Log: ${host.log}`);
-    } else console.error("Connected to the running C64 host.");
+    const { state } = await power.status();
+    console.error(`C64 power: ${state}.`);
     console.error(`System prompt: ${promptPath}`);
   }
   const extension = join(root, "agent/c64-extension.ts");

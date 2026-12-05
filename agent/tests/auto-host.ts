@@ -1,28 +1,74 @@
-// Real native startup/reuse through the CLI; scripted inference, no account.
+// Real model-controlled power and session reuse, without real credentials.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, lstat } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller } from "../controller.ts";
-import { apiFixture } from "./fixture.ts";
+import { apiFixture, type Call } from "./fixture.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 await mkdir(join(root, "captures"), { recursive: true });
-const output = await mkdtemp(join(root, "captures/auto-"));
+const output = await mkdtemp(join(root, "captures/power-"));
 const socket = join(output, "host.sock");
 const controller = new Controller(socket);
-const api = await apiFixture(() => []);
-let pid: number | undefined;
+const call = (name: string): Call => ({ name, args: {} });
+const api = await apiFixture(async (body, turn) => {
+  const results = body.messages.filter((m: any) => m.role === "tool")
+    .map((m: any) => JSON.parse(typeof m.content === "string" ? m.content :
+      m.content.find((p: any) => p.type === "text").text));
+  switch (turn) {
+    case 1:
+      await assert.rejects(lstat(socket), { code: "ENOENT" });
+      return [call("power_status"), call("list_disks"), call("power_off"),
+        call("power_on"), call("power_on")];
+    case 2:
+      assert.deepEqual(results, [
+        { state: "off" },
+        { error: "The C64 is powered off. Use power_on first." },
+        { state: "off", changed: false },
+        { state: "on", changed: true },
+        { state: "on", changed: false },
+      ]);
+      return [];
+    case 3:
+      return [call("power_on"), call("power_status")];
+    case 4:
+      assert.deepEqual(results, [{ state: "on", changed: false },
+        { state: "on" }]);
+      return [];
+    case 5:
+      return [call("power_off"), call("power_off"), call("power_status"),
+        call("status")];
+    case 6:
+      assert.deepEqual(results, [
+        { state: "off", changed: true },
+        { state: "off", changed: false },
+        { state: "off" },
+        { error: "The C64 is powered off. Use power_on first." },
+      ]);
+      await assert.rejects(lstat(socket), { code: "ENOENT" });
+      return [call("power_on"), call("power_status"), call("power_off")];
+    case 7:
+      assert.deepEqual(results.slice(-3), [
+        { state: "on", changed: true },
+        { state: "on" },
+        { state: "off", changed: true },
+      ]);
+      return [];
+    default:
+      assert.fail("Unexpected inference request");
+  }
+});
 
-async function run(attach = false) {
+async function run(label: string, attach = false) {
   const args = ["--model", "fixture",
     "--base-url", api.url, "--token-env", "C64_FIXTURE_TOKEN",
     "--agent-dir", join(output, "config"), "--socket", socket,
     "--disks", join(output, "originals"),
     "--disk-state", join(output, "working"),
-    "--mute", "--ephemeral", "--task", "Look at the computer."];
+    "--mute", "--ephemeral", "--task", "Check the C64 power controls."];
   if (attach) args.push("--attach");
   const child = spawn("./scripts/c64-pi", args, { cwd: root,
     env: { ...process.env, SDL_VIDEODRIVER: "dummy", SDL_AUDIODRIVER: "dummy",
@@ -31,40 +77,45 @@ async function run(attach = false) {
   let transcript = "";
   let diagnostic = "";
   child.stdout.on("data", (part) => { transcript += part; });
-  child.stderr.on("data", (part) => {
-    diagnostic += part;
-    const match = /^Started C64 host \(PID (\d+)\)/m.exec(diagnostic);
-    if (match) pid = Number(match[1]);
-  });
+  child.stderr.on("data", (part) => { diagnostic += part; });
   const timer = setTimeout(() => child.kill("SIGKILL"), 30000);
   try {
     const [code] = await once(child, "close");
-    await writeFile(join(output, attach ? "attach.log" : "start.log"),
-      diagnostic + transcript);
+    await writeFile(join(output, `${label}.log`), diagnostic + transcript);
+    assert.deepEqual(api.failures, []);
     assert.equal(code, 0, diagnostic + transcript);
     return diagnostic;
   } finally { clearTimeout(timer); }
 }
 
 try {
-  assert.match(await run(), /Started C64 host/);
-  assert.ok(pid, "CLI did not report its native process");
+  assert.match(await run("start"), /C64 power: off\./);
   const initial = await controller.observe();
+  const initialStatus = await controller.request("status");
   await sleep(500);
   const later = await controller.observe();
   assert.ok(later.metadata.image.sequence > initial.metadata.image.sequence,
     "Native host stopped when its launching resident exited");
 
-  const firstPid = pid;
-  assert.match(await run(true), /Connected to the running C64 host/);
-  assert.equal(pid, firstPid);
+  assert.match(await run("attach", true), /C64 power: on\./);
+  const attached = await controller.request("status");
+  assert.equal(attached.metadata.host_pid, initialStatus.metadata.host_pid);
+  await assert.rejects(controller.request("power_off", {
+    target_pid: attached.metadata.host_pid + 1,
+  }), /HostChanged/);
   const reused = await controller.observe();
   assert.equal(reused.metadata.epoch, initial.metadata.epoch);
   assert.ok(reused.metadata.image.sequence > later.metadata.image.sequence);
-  assert.deepEqual(api.failures, []);
-  assert.equal(api.requests.length, 2);
+
+  assert.match(await run("stop"), /C64 power: on\./);
+  assert.equal(api.requests.length, 7);
+  await assert.rejects(lstat(socket), { code: "ENOENT" });
 } finally {
-  if (pid) process.kill(pid, "SIGTERM");
+  // Clean up this disposable host if a scripted assertion stopped the run.
+  try {
+    const { metadata } = await controller.request("status");
+    await controller.request("power_off", { target_pid: metadata.host_pid });
+  } catch { /* The host may already be gone. */ }
   await api.close();
 }
-console.log(`Automatic C64 startup/reuse passed: ${output}`);
+console.log(`C64 power and session reuse passed: ${output}`);

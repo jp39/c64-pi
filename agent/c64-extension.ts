@@ -8,6 +8,7 @@ import { Controller, CommandUncertain } from "./controller.ts";
 import { Bookshelf } from "./manuals.ts";
 import { createTools } from "./tools.ts";
 import { registerC64Command } from "./debug-commands.ts";
+import { HostPower, HostPowerUncertain } from "./host.ts";
 import { loadPrompt } from "./profile.ts";
 import { diagnostic, terminalText } from "./diagnostics.ts";
 
@@ -28,6 +29,8 @@ export default function c64Extension(pi: ExtensionAPI) {
   const store = join(directory, "sessions");
   const controller = new Controller(process.env.C64_HOST_SOCKET ?? "");
   const shelf = new Bookshelf(process.env.C64_MANUAL_DIR ?? "");
+  const power = new HostPower(controller,
+    JSON.parse(process.env.C64_HOST_OPTIONS ?? "{}"));
   const verbose = process.env.C64_VERBOSE === "1";
   let prompt = "";
   let failure: Error | undefined;
@@ -44,9 +47,9 @@ export default function c64Extension(pi: ExtensionAPI) {
       `Command ${error.commandId} uncertain. Inspect before repeating.` :
       diagnostic(error), "error");
   };
-  const tools = createTools(controller, shelf, stop);
+  const tools = createTools(controller, shelf, stop, power);
   const names = tools.map((tool) => tool.name);
-  registerC64Command(pi, controller);
+  registerC64Command(pi, controller, () => power.requireOn());
 
   for (const tool of tools) pi.registerTool({
     ...tool,
@@ -81,6 +84,7 @@ export default function c64Extension(pi: ExtensionAPI) {
     current = ctx;
     try {
       if (!process.env.C64_PI_PROFILE || !process.env.C64_HOST_SOCKET ||
+          !process.env.C64_HOST_OPTIONS ||
           resolve(ctx.cwd) !== work) {
         throw new Error("Use scripts/c64-pi with its isolated profile");
       }
@@ -176,7 +180,8 @@ export default function c64Extension(pi: ExtensionAPI) {
   });
   const release = async () => {
     clearTimeout(timer);
-    await controller.neutralize();
+    if (!(failure instanceof HostPowerUncertain) &&
+        (await power.status()).state === "on") await controller.neutralize();
   };
   pi.on("agent_settled", release);
   pi.on("session_shutdown", release);

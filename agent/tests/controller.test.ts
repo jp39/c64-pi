@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Controller, CommandUncertain, RemoteError } from "../controller.ts";
 import { png } from "./fixture.ts";
+import { HostPower, HostPowerUncertain } from "../host.ts";
 
 function encode(metadata: any, image = Buffer.alloc(0)) {
   const json = Buffer.from(JSON.stringify(metadata));
@@ -93,6 +94,24 @@ test("malformed media and mismatched responses fail closed", async (t) => {
 
   for (let i = 0; i < 4; i++) await assert.rejects(controller.observe());
 });
+
+test("a lost shutdown acknowledgement is uncertain and never replayed",
+  async (t) => {
+    let shutdowns = 0;
+    const controller = await fixture(t, ({ id, op, target_pid }) => {
+      if (op === "status") return encode({
+        version: 1, id, ok: true, host_pid: 1234, state: {},
+      });
+      assert.equal(op, "power_off");
+      assert.equal(target_pid, 1234);
+      shutdowns++;
+      return Buffer.alloc(0);
+    });
+    const power = new HostPower(controller, {});
+
+    await assert.rejects(power.off(), HostPowerUncertain);
+    assert.equal(shutdowns, 1);
+  });
 
 test("accepted command with lost history is uncertain and is never replayed",
   async (t) => {

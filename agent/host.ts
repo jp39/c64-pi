@@ -1,34 +1,74 @@
-// Operator-only process launcher. Never exposed as a model tool.
+// Launch and inspect only the resident's configured machine.
 import { spawn } from "node:child_process";
 import { constants } from "node:fs";
 import { access, lstat, mkdir, mkdtemp, open, writeFile }
   from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Controller } from "./controller.ts";
+import { Controller, RemoteError } from "./controller.ts";
 
 export class HostStartError extends Error {}
+export class HostPowerUncertain extends Error {}
 
-export async function ensureHost(controller: Controller, options: {
-  attach?: boolean; disks?: string; diskState?: string; mute?: boolean;
-  root?: string; textCharset?: string;
-} = {}) {
-  // Probe without changing the existing computer, disks, or inputs.
+export interface HostOptions {
+  attach?: boolean;
+  disks?: string;
+  diskState?: string;
+  mute?: boolean;
+  root?: string;
+  textCharset?: string;
+}
+
+async function socketAt(path: string) {
   try {
-    await controller.status();
-    return { started: false };
-  } catch { /* Start only if no host answers and no socket path exists. */ }
-  if (options.attach) {
-    throw new HostStartError("No responsive C64 host. Start one yourself " +
-      "or omit --attach to start it automatically.");
-  }
-  try {
-    await lstat(controller.socketPath);
-    throw new HostStartError("The socket path already exists but no C64 " +
-      "responds. It may be busy or stale; inspect it before removing it. " +
-      "The launcher will not delete it or start a competing host.");
+    return await lstat(path, { bigint: true });
   } catch (error: any) {
     if (error.code !== "ENOENT") throw error;
+    return undefined;
+  }
+}
+
+type SocketInfo = NonNullable<Awaited<ReturnType<typeof socketAt>>>;
+
+function sameSocket(a: SocketInfo, b: SocketInfo | undefined) {
+  return b?.isSocket() && a.ino === b.ino && a.dev === b.dev;
+}
+
+type Probe = { state: "off" | "unknown" } |
+  { state: "on"; socket: SocketInfo; pid?: number };
+
+async function probe(controller: Controller, signal?: AbortSignal)
+  : Promise<Probe> {
+  signal?.throwIfAborted();
+  try {
+    const socket = await socketAt(controller.socketPath);
+    if (!socket) return { state: "off" };
+    if (socket.isSocket()) {
+      const { metadata } = await controller.request("status", {}, signal);
+      const after = await socketAt(controller.socketPath);
+      if (metadata.state && sameSocket(socket, after)) {
+        const pid = metadata.host_pid;
+        return { state: "on", socket,
+          pid: Number.isSafeInteger(pid) && pid > 0 ? pid : undefined };
+      }
+    }
+  } catch {
+    signal?.throwIfAborted();
+  }
+  return { state: "unknown" };
+}
+
+export async function ensureHost(controller: Controller,
+  options: HostOptions = {}, requested?: AbortSignal) {
+  const current = await probe(controller, requested);
+  if (current.state === "on") return { started: false };
+  if (current.state === "unknown") {
+    throw new HostStartError("The socket path already exists or could not " +
+      "be checked. Inspect it before starting a host.");
+  }
+  if (options.attach) {
+    throw new HostStartError("No responsive C64 host. Start one yourself " +
+      "or omit --attach to allow the resident to start it.");
   }
 
   const root = options.root ?? resolve(import.meta.dirname, "..");
@@ -56,8 +96,15 @@ export async function ensureHost(controller: Controller, options: {
   // File-backed stdio and a separate process group let the C64 survive the
   // resident's Ctrl+C/exit. Do not pass common credential variables onward.
   const env = Object.fromEntries(Object.entries(process.env).filter(
-    ([name]) => !/TOKEN|SECRET|PASSWORD|CREDENTIAL|API_KEY/i.test(name),
+    ([name]) => !name.startsWith("C64_") && !name.startsWith("PI_") &&
+      !name.endsWith("_BASE_URL") &&
+      !/TOKEN|SECRET|PASSWORD|CREDENTIAL|API_KEY|PRIVATE_KEY|AUTHORIZATION/i
+        .test(name),
   ));
+  if (requested?.aborted) {
+    await log.close();
+    requested.throwIfAborted();
+  }
   const child = spawn(binary, args, { cwd: root, env, detached: true,
     stdio: ["ignore", log.fd, log.fd] });
   let failed = false;
@@ -72,12 +119,18 @@ export async function ensureHost(controller: Controller, options: {
   const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]);
   try {
     if (child.pid) await writeFile(join(output, "host.pid"), `${child.pid}\n`,
-      { mode: 0o600 });
+      { mode: 0o600 }).catch(() => {
+      throw new HostPowerUncertain("Could not record the C64 startup. " +
+        "Inspect the host before attempting another power command.");
+    });
     while (!signal.aborted) {
       try {
         // Socket binding alone is not readiness: wait for actual video.
-        const capture = await controller.observe(signal);
-        if (capture.image.length) {
+        const status = await probe(controller, signal);
+        const capture = status.state === "on" && status.pid === child.pid ?
+          await controller.observe(signal) : undefined;
+        if (capture?.image.length && status.state === "on" &&
+            sameSocket(status.socket, await socketAt(controller.socketPath))) {
           ready = true;
           child.unref();
           return { started: true, pid: child.pid, log: logPath };
@@ -87,10 +140,12 @@ export async function ensureHost(controller: Controller, options: {
         await sleep(50, undefined, { signal }).catch(() => {});
       }
     }
-    const reason = interrupted ? "Startup cancelled" :
-      failed || child.exitCode !== null || child.signalCode !== null ?
-        "C64 host exited during startup" : "C64 host startup timed out";
-    throw new HostStartError(`${reason}. Inspect ${logPath}`);
+    if (failed || child.exitCode !== null || child.signalCode !== null) {
+      throw new HostStartError("C64 host exited during startup. " +
+        `Inspect ${logPath}`);
+    }
+    const reason = interrupted ? "Startup interrupted" : "Startup timed out";
+    throw new HostPowerUncertain(`${reason}; C64 power state is uncertain.`);
   } finally {
     process.removeListener("SIGINT", interrupt);
     process.removeListener("SIGTERM", interrupt);
@@ -102,5 +157,66 @@ export async function ensureHost(controller: Controller, options: {
       child.once("exit", () => clearTimeout(timer));
     }
     await log.close();
+  }
+}
+
+// The model sees only the power state, never paths, PIDs or startup logs.
+export class HostPower {
+  constructor(private controller: Controller, private options: HostOptions) {}
+
+  async status(signal?: AbortSignal) {
+    const { state } = await probe(this.controller, signal);
+    return { state };
+  }
+
+  async requireOn(signal?: AbortSignal) {
+    const { state } = await this.status(signal);
+    if (state === "off") {
+      throw new RemoteError("The C64 is powered off. Use power_on first.");
+    }
+    if (state === "unknown") {
+      throw new RemoteError("C64 power state is unknown. Inspect before use.");
+    }
+  }
+
+  async on(signal?: AbortSignal) {
+    try {
+      const { started } = await ensureHost(this.controller, this.options,
+        signal);
+      return { state: "on", changed: started };
+    } catch (error) {
+      if (error instanceof HostPowerUncertain) throw error;
+      signal?.throwIfAborted();
+      if (this.options.attach) {
+        throw new RemoteError("This resident is in attach-only mode.");
+      }
+      throw new RemoteError("C64 not started. Check power_status and " +
+        "have the operator inspect the host or startup log.");
+    }
+  }
+
+  async off(signal?: AbortSignal) {
+    const current = await probe(this.controller, signal);
+    if (current.state === "off") return { state: "off", changed: false };
+    if (current.state !== "on" || !current.pid) {
+      throw new RemoteError("Cannot verify a compatible running C64 host. " +
+        "No shutdown requested.");
+    }
+    signal?.throwIfAborted();
+    try {
+      // Once dispatched, finish checking the outcome even if Pi is stopped.
+      await this.controller.request("power_off", { target_pid: current.pid });
+      const deadline = performance.now() + 10000;
+      while (performance.now() < deadline) {
+        const socket = await socketAt(this.controller.socketPath);
+        if (!socket) return { state: "off", changed: true };
+        if (!sameSocket(current.socket, socket)) break;
+        await sleep(50);
+      }
+    } catch (error) {
+      if (error instanceof RemoteError) throw error;
+    }
+    throw new HostPowerUncertain("C64 shutdown outcome uncertain. " +
+      "Inspect the host before attempting another power command.");
   }
 }

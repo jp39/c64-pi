@@ -5,6 +5,7 @@ import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller, RemoteError } from "./controller.ts";
 import { Bookshelf, sources } from "./manuals.ts";
+import { HostPowerUncertain, type HostPower } from "./host.ts";
 
 type Result = Awaited<ReturnType<ToolDefinition["execute"]>>;
 const result = (value: unknown): Result => ({
@@ -45,7 +46,7 @@ const names = T.Optional(T.Array(T.String({ minLength: 1, maxLength: 9 }), {
 }));
 
 export function createTools(controller: Controller, shelf: Bookshelf,
-  fatal: (error: Error) => void): ToolDefinition[] {
+  fatal: (error: Error) => void, power?: HostPower): ToolDefinition[] {
   const tools: ToolDefinition[] = [];
   const add = (name: string, description: string, parameters: TSchema,
     fn: (args: any, signal?: AbortSignal,
@@ -58,15 +59,19 @@ export function createTools(controller: Controller, shelf: Bookshelf,
         if (!Value.Check(parameters, args)) {
           return result({ error: "Invalid tool arguments" });
         }
-        try { return await fn(args, signal, update); }
+        try {
+          if (host) await power?.requireOn(signal);
+          return await fn(args, signal, update);
+        }
         catch (error) {
           // Expected cancellation is not a broken host. Uncertain commands
           // deliberately do not match this branch and remain fatal.
           if (signal?.aborted && error instanceof Error &&
               (error.name === "AbortError" ||
                error.message === "Host request cancelled")) throw error;
-          if (host && !(error instanceof RemoteError) &&
-              !(error instanceof RangeError)) {
+          const transportFailure = host && !(error instanceof RemoteError) &&
+            !(error instanceof RangeError);
+          if (error instanceof HostPowerUncertain || transportFailure) {
             fatal(error instanceof Error ? error : new Error("Host failure"));
             throw error;
           }
@@ -79,6 +84,16 @@ export function createTools(controller: Controller, shelf: Bookshelf,
   };
   const control = (op: string, args: any, signal?: AbortSignal) =>
     controller.command(op, args, signal).then(result);
+
+  if (power) {
+    add("power_on", "Start the C64 if off. No-op if already on.", object(),
+      async (_args, signal) => result(await power.on(signal)));
+    add("power_off", "Turn off the C64 if on. Save your work first; " +
+      "unsaved RAM is lost. No-op if already off.", object(),
+      async (_args, signal) => result(await power.off(signal)));
+    add("power_status", "Check whether the C64 is on, off, or unknown.",
+      object(), async (_args, signal) => result(await power.status(signal)));
+  }
 
   const readers = screenReaders(controller);
   add("observe", 'Look at the television. Required: pass {"text":true} ' +
@@ -156,7 +171,7 @@ export function createTools(controller: Controller, shelf: Bookshelf,
       const { milliseconds } = args;
       await sleep(milliseconds, undefined, { signal });
       return result({ waited_ms: milliseconds });
-    });
+    }, true);
 
   const manual = T.Union(Object.keys(sources).map((id) => T.Literal(id)));
   const start = T.Optional(integer(1, 100000));

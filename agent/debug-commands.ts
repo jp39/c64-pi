@@ -93,6 +93,7 @@ async function showPreview(
 export function registerC64Command(
   pi: Pick<ExtensionAPI, "registerCommand">,
   controller: Controller,
+  requireOn?: () => Promise<void>,
 ) {
   const readers = screenReaders(controller);
   const reads = new Map<string, () => Promise<Preview>>([
@@ -133,6 +134,7 @@ export function registerC64Command(
           ctx.ui.notify("Run /c64 to see the available previews.", "warning");
           return;
         }
+        await requireOn?.();
         await showPreview(ctx, `C64 preview: /c64 ${choice}`, await read());
       } catch (error) {
         ctx.ui.notify(diagnostic(error), "error");

@@ -21,21 +21,24 @@ run `npm ci` once, then launch the resident:
 In Pi, use `/login` to sign in and `/model` to choose a model that supports
 images and function tools. Then enter a task.
 
-The launcher connects to the C64 at `state/host.sock` or starts the built
-`zig-out/bin/c64-host` and waits for a video frame. No second terminal is
-needed.
+The launcher checks the C64 at `state/host.sock` but doesn't start it.
+If no host is running, the computer stays off until the model calls
+`power_on` or you start the host manually. `power_on` starts the built
+`zig-out/bin/c64-host` and waits for a video frame.
 
-The C64 is a separate, persistent process: Ctrl+C, a turn/time budget, or
-resident exit does not stop it. A later run reconnects without resetting
-RAM or disks. Close the C64 window to shut it down, or send SIGTERM to the
-PID printed at startup. Startup logs and a PID file are in a unique ignored
-`captures/host-*/` directory. A failed/incomplete launch is stopped; an
-already-running host is never killed by the launcher.
+Once powered on, the C64 runs separately from Pi. Ctrl+C, a turn/time
+budget, or resident exit does not stop it. A later resident session can
+reuse the same machine without resetting RAM or disks. To shut it down,
+ask the model to power it off, close the C64 window, or send SIGTERM to
+the host. Startup logs and the PID file for model-started hosts are in
+an ignored `captures/host-*/` directory.
 
-Use `--attach` for connect-only mode, `--socket PATH` to select a computer,
-and `--disks DIR`, `--disk-state DIR`, or `--mute` to configure a newly
-started host. Defaults are `disks/` and `state/disks/`; missing source/socket
-directories are created. Startup options do not reconfigure a running C64.
+Use `--attach` to prevent the resident from spawning a host; it can still
+use or power off its configured running host. Use `--socket PATH` to select
+a computer, and `--disks DIR`, `--disk-state DIR`, or `--mute` to configure
+a newly started host. Defaults are `disks/` and `state/disks/`; missing
+source/socket directories are created. Startup options do not reconfigure
+a running C64.
 Put disk images in the source collection before starting the host: its
 catalog is scanned at startup, not hot-reloaded. The launcher never deletes
 an existing socket path, including a stale socket or symlink. If it cannot
@@ -141,6 +144,11 @@ The broader premise and future episode ideas are preserved in
 
 The character gets exactly these tools:
 
+- `power_status`: live power state: `on`, `off`, or `unknown`.
+- `power_on` / `power_off`: start or cleanly stop the configured host.
+  Both take no arguments and do nothing if already in the requested state.
+  Save unsaved work before powering off. Old hosts that don't support
+  graceful power-off must be stopped by the operator.
 - `observe`: current television picture, epoch, and capture timestamp.
 - `type`: up to 4096 ASCII characters, entered in sequential native batches
   of at most 256 characters. Waits for typing, not LOAD/SAVE completion.
@@ -155,6 +163,10 @@ The character gets exactly these tools:
 - `status`: keyboard/joystick/typing/disk state, not CPU/RAM inspection.
 - `wait`: let the machine keep running for up to five seconds.
 - `list_manuals`, `search_manual`, `read_manual`: the curated bookshelf.
+
+Only the power and bookshelf tools work when the C64 is off. An occupied
+socket that doesn't answer is `unknown`, not `off`; the resident won't
+remove the socket or start a competing host.
 
 No shell, evaluator, general RPC, arbitrary file reader/writer, URL fetch,
 web search, or credential tool is registered. Parameters reject additional

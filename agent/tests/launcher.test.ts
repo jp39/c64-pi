@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller } from "../controller.ts";
-import { ensureHost } from "../host.ts";
+import { ensureHost, HostPower } from "../host.ts";
 import { png } from "./fixture.ts";
 
 async function directory(t: any) {
@@ -32,9 +32,12 @@ test("occupied socket paths and symlinks are never removed", async (t) => {
   await writeFile(target, "precious");
   await symlink(target, path);
 
-  await assert.rejects(ensureHost(new Controller(path), { root }),
-    /already exists/);
-  assert.equal(await readFile(path, "utf8"), "precious");
+  const controller = new Controller(path);
+  const power = new HostPower(controller, { root });
+  await assert.rejects(ensureHost(controller, { root }), /already exists/);
+  assert.deepEqual(await power.status(), { state: "unknown" });
+  await assert.rejects(power.off(), /No shutdown requested/);
+  assert.equal(await readFile(target, "utf8"), "precious");
 });
 
 test("launch waits for video and subsequent runs reuse the same host",
@@ -54,7 +57,9 @@ const server = createServer(socket => {
     const request = JSON.parse(input);
     const bytes = request.op === 'observe' ? image : Buffer.alloc(0);
     const metadata = { version: 1, id: request.id, ok: true,
-      state: { pid: process.pid, token: !!process.env.C64_TEST_API_TOKEN },
+      host_pid: process.pid, state: { pid: process.pid,
+        token: !!(process.env.C64_TEST_API_TOKEN || process.env.C64_COMPATIBLE),
+      },
       image: { byte_length: bytes.length } };
     const json = Buffer.from(JSON.stringify(metadata));
     const prefix = Buffer.alloc(4);
@@ -65,12 +70,10 @@ const server = createServer(socket => {
 server.listen(path);
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
 `, { mode: 0o700 });
-    const previous = process.env.C64_TEST_API_TOKEN;
-    process.env.C64_TEST_API_TOKEN = "fixture-secret";
-    t.after(() => {
-      if (previous === undefined) delete process.env.C64_TEST_API_TOKEN;
-      else process.env.C64_TEST_API_TOKEN = previous;
-    });
+    const original = process.env;
+    process.env = { ...original, C64_TEST_API_TOKEN: "fixture-secret",
+      C64_COMPATIBLE: "private provider config" };
+    t.after(() => { process.env = original; });
     const controller = new Controller(join(root, "state/host.sock"));
     const options = { root, disks: join(root, "originals"),
       diskState: join(root, "working") };
