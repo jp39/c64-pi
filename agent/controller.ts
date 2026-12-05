@@ -89,6 +89,11 @@ export class Controller {
                 !/^[A-Za-z0-9_]{1,128}$/.test(code)) {
               throw new Error("Malformed host rejection");
             }
+            if (op === "screen_text" && code === "UnrecognizedTextScreen") {
+              throw new RemoteError(`${code}: Text recognition failed; ` +
+                "the screen may be blank or use a custom font or graphics. " +
+                'Observe with {"text":false} to inspect the screenshot.');
+            }
             throw new RemoteError(code);
           }
           const sizes = ["image", "audio"].map((name) => {
