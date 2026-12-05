@@ -40,6 +40,22 @@ function split(argv: string[]) {
   return { options, args };
 }
 
+function resumePrefix(options: Map<string, string>) {
+  const args = ["./scripts/c64-pi"];
+  // Reopen the same profile and machine. Do not replay a task or include
+  // endpoint/auth options in terminal output.
+  for (const flag of ["--agent-dir", "--socket", "--disks", "--disk-state",
+    "--manual-dir", "--system-prompt", "--text-charset"]) {
+    const value = options.get(flag);
+    if (value) args.push(flag, resolve(value));
+  }
+  for (const flag of ["--attach", "--mute"]) {
+    if (options.has(flag)) args.push(flag);
+  }
+  return args.map((arg) => /^[\w./-]+$/.test(arg) ? arg :
+    "'" + arg.replaceAll("'", "'\\''") + "'").join(" ");
+}
+
 function budget(value: string | undefined, maximum: number) {
   if (value === undefined || value === "infinite") return Infinity;
   const count = Number(value);
@@ -105,7 +121,8 @@ async function launch(argv: string[]) {
     !["NODE_OPTIONS", "NODE_PATH"].includes(name)));
   Object.assign(env, { PI_OFFLINE: "1", C64_PI_PROFILE: directory,
     C64_HOST_SOCKET: socket, C64_MANUAL_DIR: manuals,
-    C64_SYSTEM_PROMPT: promptPath, C64_VERBOSE: args.includes("--verbose") ?
+    C64_SYSTEM_PROMPT: promptPath, C64_RESUME_COMMAND: resumePrefix(options),
+    C64_VERBOSE: args.includes("--verbose") ?
       "1" : "0", C64_SECONDS: String(seconds), C64_MAX_TURNS: String(turns) });
 
   if (options.has("--base-url")) {
@@ -163,8 +180,9 @@ async function launch(argv: string[]) {
     "--system-prompt", promptPath, "--tools", names.join(",")];
   const executable = join(root,
     "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
+  const exitHint = join(root, "agent/pi-exit-hint.mjs");
   const child = spawn(process.execPath,
-    [executable, ...args, ...restrictions], {
+    ["--import", exitHint, executable, ...args, ...restrictions], {
     cwd: join(directory, "work"), env, stdio: "inherit",
   });
   const interrupt = () => child.kill("SIGINT");

@@ -303,11 +303,16 @@ a fixed token count or subscription-quota saving.
 ## Sessions, budgets, and stopping
 
 Conversation history lives in the resident's private `sessions/` directory.
-`--continue` resumes the latest conversation, `--resume` opens Pi's session
-picker, and `--session ID` opens a full/partial ID. Inside Pi, `/new`,
-`/resume`, `/fork`, `/tree`, and `/compact` are stock behavior. `--ephemeral`
-uses an in-memory session. The C64 is not reset when a session starts,
-resumes, or exits.
+From the repository root, use `./scripts/c64-pi --resume` for the picker,
+`./scripts/c64-pi --continue` for the latest conversation, or
+`./scripts/c64-pi --session ID` for a specific session. On quit, a saved
+session prints a launcher command with its ID and any custom profile or
+C64 paths. Run it from the repository root. If you used a custom provider
+endpoint, supply those options again; the hint doesn't print them.
+
+Inside Pi, `/new`, `/resume`, `/fork`, `/tree`, and `/compact` are stock
+behavior. `--ephemeral` uses an in-memory session. Starting, resuming, or
+exiting a session doesn't reset the C64.
 
 Private Pi session files can contain task text, tool arguments, screenshots,
 model messages/reasoning, and summaries. They are **not public broadcast
