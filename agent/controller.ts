@@ -14,6 +14,7 @@ export type Metadata = Record<string, any>;
 export interface Capture {
   metadata: Metadata;
   image: Buffer;
+  images?: Buffer[];
   audio: Buffer;
 }
 
@@ -70,15 +71,18 @@ export class Controller {
             throw new Error("Invalid host header length");
           }
           const metadata = JSON.parse(bytes.toString("utf8", 4, length + 4));
-          // Hosts built before screen_text reject the unknown op before
-          // parsing its ID. Never accept this as a successful response.
-          if (op === "screen_text" && metadata.version === 1 &&
+          // Older hosts reject unknown operations/fields before parsing
+          // the ID. Report an upgrade, never replay the request.
+          const feature = op === "screen_text" ? "screen text" :
+            op === "observe" && args.history_ms !== undefined ?
+              "frame history" : undefined;
+          if (feature && metadata.version === 1 &&
               metadata.id === null && metadata.ok === false &&
               metadata.error === "InvalidRequest" &&
               metadata.image == null && metadata.audio == null &&
               bytes.length === length + 4) {
             throw new RemoteError("The running C64 host does not support " +
-              "screen text. Save your work, then restart it with a new build.");
+              `${feature}. Save your work, then restart with a new build.`);
           }
           if (metadata.version !== 1 || metadata.id !== id) {
             throw new Error("Mismatched host response");
@@ -96,6 +100,41 @@ export class Controller {
             }
             throw new RemoteError(code);
           }
+          const series = metadata.images;
+          if (series != null && (!Array.isArray(series) ||
+              series.length < 1 || series.length > 16 ||
+              metadata.image != null || !metadata.history)) {
+            throw new Error("Invalid host image series");
+          }
+          let seriesBytes = 0;
+          let previousTime = -1;
+          let previousSequence = -1;
+          for (const info of series ?? []) {
+            if (!Number.isSafeInteger(info.byte_length) ||
+                info.byte_length <= 0 || info.mime_type !== "image/png" ||
+                !Number.isSafeInteger(info.captured_ns) ||
+                info.captured_ns <= previousTime ||
+                !Number.isSafeInteger(info.sequence) ||
+                info.sequence <= previousSequence) {
+              throw new Error("Invalid host image series metadata");
+            }
+            previousTime = info.captured_ns;
+            previousSequence = info.sequence;
+            seriesBytes += info.byte_length;
+          }
+          if (series != null &&
+              (!Number.isSafeInteger(metadata.snapshot_ns) ||
+               metadata.snapshot_ns < previousTime ||
+               metadata.history.requested_ms !== args.history_ms ||
+               metadata.history.requested_frames !== args.frames ||
+               metadata.history.returned_frames !== series.length ||
+               series.length > args.frames)) {
+            throw new Error("Invalid host history metadata");
+          }
+          if (op === "observe" && args.history_ms !== undefined &&
+              series == null) {
+            throw new Error("Missing host image series");
+          }
           const sizes = ["image", "audio"].map((name) => {
             const info = metadata[name];
             const size = info == null ? 0 : info.byte_length;
@@ -106,13 +145,19 @@ export class Controller {
           });
           const [image, audio] = sizes;
           const start = length + 4;
-          if (image + audio > 32 * 1024 ** 2 ||
-              bytes.length !== start + image + audio) {
+          if (seriesBytes + image + audio > 32 * 1024 ** 2 ||
+              bytes.length !== start + seriesBytes + image + audio) {
             throw new Error("Incomplete or trailing host media");
           }
+          let offset = start;
+          const images = series?.map((info: Metadata) => {
+            const png = bytes.subarray(offset, offset + info.byte_length);
+            offset += info.byte_length;
+            return png;
+          });
           finish(undefined, {
-            metadata, image: bytes.subarray(start, start + image),
-            audio: bytes.subarray(start + image),
+            metadata, image: bytes.subarray(offset, offset + image), images,
+            audio: bytes.subarray(offset + image),
           });
         } catch (error) {
           finish(error instanceof Error ? error :
@@ -124,8 +169,9 @@ export class Controller {
     });
   }
 
-  async observe(signal?: AbortSignal) {
-    return this.request("observe", { audio_ms: 0 }, signal);
+  async observe(signal?: AbortSignal,
+    history?: { history_ms: number; frames: number; audio?: boolean }) {
+    return this.request("observe", history ?? { audio_ms: 0 }, signal);
   }
 
   async screenText(signal?: AbortSignal) {

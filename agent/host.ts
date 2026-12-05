@@ -17,6 +17,7 @@ export interface HostOptions {
   mute?: boolean;
   root?: string;
   textCharset?: string;
+  historyMs?: number;
 }
 
 async function socketAt(path: string) {
@@ -71,6 +72,11 @@ export async function ensureHost(controller: Controller,
       "or omit --attach to allow the resident to start it.");
   }
 
+  if (options.historyMs !== undefined &&
+      (!Number.isInteger(options.historyMs) || options.historyMs < 1 ||
+       options.historyMs > 30000)) {
+    throw new HostStartError("History retention must be 1..30000 ms");
+  }
   const root = options.root ?? resolve(import.meta.dirname, "..");
   const binary = join(root, "zig-out/bin/c64-host");
   try { await access(binary, constants.X_OK); }
@@ -89,6 +95,9 @@ export async function ensureHost(controller: Controller,
   const args = ["--socket", controller.socketPath, "--disks", disks,
     "--disk-state", working, "--output", output];
   if (options.mute) args.push("--mute");
+  if (options.historyMs !== undefined) {
+    args.push("--history-ms", String(options.historyMs));
+  }
   if (options.textCharset) {
     args.push("--text-charset", resolve(options.textCharset));
   }

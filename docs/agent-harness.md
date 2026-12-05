@@ -149,7 +149,11 @@ The character gets exactly these tools:
   Both take no arguments and do nothing if already in the requested state.
   Save unsaved work before powering off. Old hosts that don't support
   graceful power-off must be stopped by the operator.
-- `observe`: current television picture, epoch, and capture timestamp.
+- `observe`: current television text or picture, epoch, and timestamp.
+  With `text:false`, optional `history_ms` (1–30000) and `frames` (1–16)
+  together return chronological images sampled across recent history.
+  Default retention is 10000 ms; `--history-ms` configures a newly started
+  host. Partial coverage is explicit. Short windows reveal fast animation.
 - `type`: up to 4096 ASCII characters, entered in sequential native batches
   of at most 256 characters. Waits for typing, not LOAD/SAVE completion.
   BASIC source lines must fit the C64's 80-character editor. Progress is

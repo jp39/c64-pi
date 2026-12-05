@@ -77,8 +77,15 @@ test("observation requires an explicit text boolean", async (t) => {
   const image = controller.request.bind(controller);
   const rows = Array<string>(25).fill(" ".repeat(40));
   const requests: string[] = [];
-  t.mock.method(controller, "request", async (op: string) => {
+  t.mock.method(controller, "request", async (op: string,
+    args: Metadata = {}) => {
     requests.push(op);
+    if (op === "observe" && args.history_ms !== undefined) {
+      return { metadata: { snapshot_ns: 2000000,
+        images: [{ captured_ns: 1000000, sequence: 1 },
+          { captured_ns: 2000000, sequence: 2 }] },
+      images: [png, png], image: Buffer.alloc(0), audio: Buffer.alloc(0) };
+    }
     if (op === "observe") return image(op);
     assert.equal(op, "screen_text");
     return { metadata: { epoch: 0, snapshot_ns: 2,
@@ -95,6 +102,11 @@ test("observation requires an explicit text boolean", async (t) => {
     assert.deepEqual((await call(args)).details,
       { error: "Invalid tool arguments" });
   }
+  for (const args of [{ text: false, history_ms: 1000 },
+    { text: false, frames: 4 },
+    { text: true, history_ms: 1000, frames: 4 }]) {
+    assert.match(JSON.stringify(await call(args)), /History requires/);
+  }
   assert.deepEqual(requests, []);
 
   const text = await call({ text: true });
@@ -102,7 +114,10 @@ test("observation requires an explicit text boolean", async (t) => {
   const screenshot = await call({ text: false });
   assert.deepEqual(screenshot.content.map((item) => item.type),
     ["text", "image"]);
-  assert.deepEqual(requests, ["screen_text", "observe"]);
+  const history = await call({ text: false, history_ms: 1000, frames: 2 });
+  assert.deepEqual(history.content.map((item) => item.type),
+    ["text", "text", "image", "text", "image"]);
+  assert.deepEqual(requests, ["screen_text", "observe", "observe"]);
 });
 
 test("tools reject additional properties and out-of-range controls",

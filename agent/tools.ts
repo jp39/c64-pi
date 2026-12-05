@@ -16,12 +16,23 @@ const result = (value: unknown): Result => ({
 // The operator preview and the model use the same read-only result builders.
 export function screenReaders(controller: Controller) {
   return {
-    async observe(text: boolean, signal?: AbortSignal): Promise<Result> {
+    async observe(text: boolean, signal?: AbortSignal,
+      history?: { history_ms: number; frames: number }): Promise<Result> {
       if (text) return result(await controller.screenText(signal));
-      const capture = await controller.observe(signal);
+      const capture = await controller.observe(signal, history);
       const output = result(capture.metadata);
-      output.content.push({ type: "image", mimeType: "image/png",
-        data: capture.image.toString("base64") });
+      const images = capture.images ?? [capture.image];
+      for (const [i, image] of images.entries()) {
+        if (capture.images) {
+          const info = capture.metadata.images[i];
+          const age = (capture.metadata.snapshot_ns - info.captured_ns) / 1e6;
+          output.content.push({ type: "text", text:
+            `Frame ${i + 1}: ${age.toFixed(1)} ms before snapshot; ` +
+            `sequence ${info.sequence}` });
+        }
+        output.content.push({ type: "image", mimeType: "image/png",
+          data: image.toString("base64") });
+      }
       return output;
     },
     async listDisks(signal?: AbortSignal): Promise<Result> {
@@ -99,11 +110,32 @@ export function createTools(controller: Controller, shelf: Bookshelf,
   add("observe", 'Look at the television. Required: pass {"text":true} ' +
     'for a text grid or {"text":false} for a screenshot. Never pass {}. ' +
     "Tildes mark unreadable cells. Choose a screenshot if text fails, " +
-    "is unclear, or graphics are present.",
+    "is unclear, or graphics are present. For recent motion, pass " +
+    "text:false with history_ms (1–30000) and frames (1–16). Images are " +
+    "spaced across available recent history, oldest first; default host " +
+    "retention is 10000 ms. Native consecutive frames are about 20 ms " +
+    "apart (~50 fps PAL). History sampling has no fixed default interval: " +
+    "spacing is approximately available window / (frames - 1), with " +
+    "actual capture timestamps reported. If a cursor seems absent or its " +
+    "position is unclear, use multi-frame observation: blinking or " +
+    "fast-spinning cursors (such as PET-Draw's) can disappear in a single " +
+    "screenshot. " +
+    'Start with {"text":false,"history_ms":200,"frames":10} to inspect ' +
+    "closely spaced animation phases; widen the window if needed. Partial " +
+    "history is reported after startup/reset or storage limits.",
     object({ text: T.Boolean({
-      description: "Required. true = text grid; false = screenshot.",
-    }) }),
-    ({ text }, signal) => readers.observe(text, signal), true);
+      description: "Required. true = text grid; false = screenshot(s).",
+    }), history_ms: T.Optional(integer(1, 30000)),
+    frames: T.Optional(integer(1, 16)) }),
+    ({ text, history_ms, frames }, signal) => {
+      if ((history_ms === undefined) !== (frames === undefined) ||
+          (text && history_ms !== undefined)) {
+        throw new RangeError("History requires text:false, history_ms, " +
+          "and frames together");
+      }
+      return readers.observe(text, signal, history_ms === undefined ?
+        undefined : { history_ms, frames });
+    }, true);
   add("type", "Type up to 4096 ASCII characters in ordered batches. " +
     "Keep BASIC source lines within 80 characters. Waits for typing, NOT " +
     "completion of LOAD or SAVE. Never replay a partly entered program.",

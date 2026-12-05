@@ -16,7 +16,7 @@ const fixed = new Set(["--session-dir", "--extension", "-e", "--tools", "-t",
   "--append-system-prompt", "--approve", "-a", "--interactive"]);
 const values = new Set(["--agent-dir", "--socket", "--disks", "--disk-state",
   "--manual-dir", "--system-prompt", "--task", "--seconds", "--max-turns",
-  "--base-url", "--api", "--token-env", "--text-charset"]);
+  "--base-url", "--api", "--token-env", "--text-charset", "--history-ms"]);
 const switches = new Set(["--attach", "--mute", "--no-thinking",
   "--show-thinking", "--ephemeral"]);
 
@@ -49,6 +49,8 @@ function resumePrefix(options: Map<string, string>) {
     const value = options.get(flag);
     if (value) args.push(flag, resolve(value));
   }
+  const history = options.get("--history-ms");
+  if (history) args.push("--history-ms", history);
   for (const flag of ["--attach", "--mute"]) {
     if (options.has(flag)) args.push(flag);
   }
@@ -92,7 +94,13 @@ async function launch(argv: string[]) {
   const manuals = resolve(options.get("--manual-dir") ??
     join(root, "state/manuals"));
   const controller = new Controller(socket);
+  const historyMs = options.has("--history-ms") ?
+    Number(options.get("--history-ms")) : 10000;
+  if (!Number.isInteger(historyMs) || historyMs < 1 || historyMs > 30000) {
+    throw new Error("--history-ms must be an integer from 1 to 30000");
+  }
   const hostOptions: HostOptions = {
+    historyMs,
     attach: options.has("--attach"), mute: options.has("--mute"),
     textCharset: options.has("--text-charset") ?
       resolve(options.get("--text-charset")!) : undefined,

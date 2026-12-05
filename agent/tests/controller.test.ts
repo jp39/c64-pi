@@ -49,6 +49,33 @@ test("Unix framing handles fragmented headers and owned media", async (t) => {
   assert.equal(capture.audio.length, 0);
 });
 
+test("history media is split in order and malformed series fail closed",
+  async (t) => {
+    let calls = 0;
+    const controller = await fixture(t, ({ id, history_ms, frames }) => {
+      assert.equal(history_ms, 1000);
+      assert.equal(frames, 2);
+      const images = [1, 2].map((sequence) => ({
+        mime_type: "image/png", byte_length: png.length,
+        captured_ns: sequence * 100, sequence,
+      }));
+      if (++calls === 2) images[1].captured_ns = 100;
+      if (calls === 3) images[1].byte_length++;
+      return encode({ version: 1, id, ok: true,
+        images, history: { requested_ms: history_ms,
+          requested_frames: frames, returned_frames: images.length },
+        snapshot_ns: 201,
+      }, Buffer.concat([png, png]));
+    });
+    const args = { history_ms: 1000, frames: 2 };
+    const capture = await controller.observe(undefined, args);
+    assert.deepEqual(capture.images, [png, png]);
+    assert.equal(capture.image.length, 0);
+    assert.equal(capture.audio.length, 0);
+    await assert.rejects(controller.observe(undefined, args), /metadata/);
+    await assert.rejects(controller.observe(undefined, args), /media/);
+  });
+
 test("screen text preserves fixed-width rows and rejects malformed grids",
   async (t) => {
     const blank = " ".repeat(40);
