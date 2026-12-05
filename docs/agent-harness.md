@@ -174,6 +174,44 @@ This is capability restriction, not a comprehensive OS sandbox. No sandbox
 project is introduced in this milestone; keep the core/software trustworthy
 and operator-controlled.
 
+## Read text on the C64 screen
+
+Text recognition is available by default with the standard local build.
+It uses the character ROM from the VICE checkout. If your core was built
+elsewhere, pass `--text-charset /path/to/chargen` to the host or resident
+launcher when starting a new host. The flag doesn't change a running host.
+
+The resident must choose `observe({text: true})` for a text grid or
+`observe({text: false})` for a screenshot. There is no automatic capture at
+task start. See the [screen text protocol](capture-protocol.md#experimental-screen-text)
+for limitations and fallback behavior.
+
+## Preview tool results
+
+In the Pi TUI, run `/c64` to pick a preview, or enter one directly:
+
+```text
+/c64 observe text
+/c64 observe image
+/c64 list_disks
+/c64 status
+```
+
+Run `/c64 observe` for just the screen format picker. These commands
+take a fresh, read-only sample using the same results the model gets.
+They don't call the model or add to the conversation. If a task is running,
+let it finish or press Esc to interrupt it, then rerun the preview. Use
+Up/Down or Page Up/Down to scroll and Esc to close.
+
+The image preview always saves a PNG in a private temporary directory and
+shows its path. Pi displays it inline on terminals where it detects image
+support; otherwise, open the PNG in an image viewer. The saved file remains
+after the preview closes, subject to your system's temporary-file cleanup.
+
+If the running host doesn't support screen text, save your work and close
+the C64 window before relaunching with the rebuilt binary. Exiting Pi alone
+leaves the old host running.
+
 ## Books beside the computer
 
 The original **Commodore 64 User's Guide** and **Programmer's Reference
@@ -269,8 +307,7 @@ Conversation history lives in the resident's private `sessions/` directory.
 picker, and `--session ID` opens a full/partial ID. Inside Pi, `/new`,
 `/resume`, `/fork`, `/tree`, and `/compact` are stock behavior. `--ephemeral`
 uses an in-memory session. The C64 is not reset when a session starts,
-resumes, or exits. A screen capture is attached at the start of each task;
-only the latest view is kept in model context.
+resumes, or exits.
 
 Private Pi session files can contain task text, tool arguments, screenshots,
 model messages/reasoning, and summaries. They are **not public broadcast

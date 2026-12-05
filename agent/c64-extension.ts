@@ -7,6 +7,7 @@ import { lstat } from "node:fs/promises";
 import { Controller, CommandUncertain } from "./controller.ts";
 import { Bookshelf } from "./manuals.ts";
 import { createTools } from "./tools.ts";
+import { registerC64Command } from "./debug-commands.ts";
 import { loadPrompt } from "./profile.ts";
 import { diagnostic, terminalText } from "./diagnostics.ts";
 
@@ -45,6 +46,7 @@ export default function c64Extension(pi: ExtensionAPI) {
   };
   const tools = createTools(controller, shelf, stop);
   const names = tools.map((tool) => tool.name);
+  registerC64Command(pi, controller);
 
   for (const tool of tools) pi.registerTool({
     ...tool,
@@ -63,7 +65,10 @@ export default function c64Extension(pi: ExtensionAPI) {
       if (error || ctx.isError) {
         const text = error ?? result.content.find((part) =>
           part.type === "text")?.text ?? "Tool failed";
-        return new Text(diagnostic(new Error(text)), 0, 0);
+        // Pi's validation error may echo raw tool arguments. Keep the
+        // validation reason, not the argument dump.
+        const reason = text.split("\nReceived arguments:")[0].trim();
+        return new Text(diagnostic(new Error(reason)), 0, 0);
       }
       if (!verbose && !ctx.expanded) return empty();
       const text = result.content.map((part) => part.type === "text" ?
@@ -114,7 +119,7 @@ export default function c64Extension(pi: ExtensionAPI) {
     } catch (error) { stop(error as Error); }
   });
 
-  pi.on("before_agent_start", async (_event, ctx) => {
+  pi.on("before_agent_start", (_event, ctx) => {
     current = ctx;
     if (failure) { ctx.abort(); return { systemPrompt: prompt }; }
     pi.setActiveTools(names);
@@ -124,45 +129,21 @@ export default function c64Extension(pi: ExtensionAPI) {
       ctx.ui.notify("Time budget reached", "warning");
       ctx.abort();
     }, seconds * 1000);
-    try {
-      if (!ctx.model?.input.includes("image")) {
-        throw new Error("Choose an image-capable model for the C64");
-      }
-      const capture = await controller.observe(ctx.signal);
-      const content: any[] = [{ type: "text",
-        text: "Current television capture:\n" +
-          JSON.stringify(capture.metadata) }, { type: "image",
-        mimeType: "image/png", data: capture.image.toString("base64") }];
-      return { systemPrompt: prompt,
-        message: { customType: "c64-screen", display: false, content } };
-    } catch (error) {
-      if (!ctx.signal?.aborted) stop(error as Error);
-      return { systemPrompt: prompt };
+    if (!ctx.model?.input.includes("image")) {
+      stop(new Error("Choose an image-capable model for the C64"));
     }
+    return { systemPrompt: prompt };
   });
 
   // Pi appends cwd metadata even to a replacement prompt. Own this final
   // transcript boundary so no coding prompt or host directory reaches it.
   pi.on("context_with_system", (event, ctx) => {
     if (failure) ctx.abort();
-    // Only the latest view matters; dropping older task screenshots avoids
-    // carrying an ever-growing stack of stale C64 images in model context.
-    const isScreen = (message: any) => {
-      if (!("content" in message) || !Array.isArray(message.content)) {
-        return false;
-      }
-      const first = message.content[0];
-      return first?.type === "text" &&
-        first.text.startsWith("Current television capture:");
-    };
-    // Keep the newest task-start view at its chronological position. A
-    // later observe tool result remains newer and is not shadowed by it.
-    let latest = -1;
-    event.messages.forEach((message, index) => {
-      if (isScreen(message)) latest = index;
-    });
-    const history = event.messages.filter((message, index) =>
-      message.role !== "system" && (!isScreen(message) || index === latest));
+    // Do not resend implicit task screenshots from older saved sessions.
+    // Keep explicit observations paired with their tool calls.
+    const history = event.messages.filter((message) =>
+      message.role !== "system" && !("customType" in message &&
+        message.customType === "c64-screen"));
     const messages: any[] = [{ role: "system", content: prompt,
       timestamp: Date.now(), toolsAdded: failure ? [] : tools.map((tool) => ({
         name: tool.name, description: tool.description,

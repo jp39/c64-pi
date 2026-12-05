@@ -48,6 +48,40 @@ test("Unix framing handles fragmented headers and owned media", async (t) => {
   assert.equal(capture.audio.length, 0);
 });
 
+test("screen text preserves fixed-width rows and rejects malformed grids",
+  async (t) => {
+    const blank = " ".repeat(40);
+    const rows = ["READY.~".padEnd(40), ...Array<string>(24).fill(blank)];
+    const grid = { rows, unknown_cells: 1, captured_ns: 7, sequence: 2 };
+    let calls = 0;
+    const controller = await fixture(t, ({ id, op }) => {
+      assert.equal(op, "screen_text");
+      calls++;
+      const screen_text = calls === 1 ? grid : calls === 2 ?
+        { ...grid, rows: [rows[0] + "\n", ...rows.slice(1)] } :
+        { ...grid, unknown_cells: 0 };
+      return encode({ version: 1, id, ok: true, snapshot_ns: 8, epoch: 0,
+        screen_text });
+    });
+
+    assert.deepEqual(await controller.screenText(),
+      { ...grid, snapshot_ns: 8, epoch: 0 });
+    await assert.rejects(controller.screenText(), /Invalid host text grid/);
+    await assert.rejects(controller.screenText(), /Invalid host text metadata/);
+  });
+
+test("legacy screen text rejection explains how to upgrade the live host",
+  async (t) => {
+    const controller = await fixture(t, () => encode({
+      version: 1, id: null, ok: false, error: "InvalidRequest",
+    }));
+
+    await assert.rejects(controller.screenText(), {
+      name: "Error", message: /does not support screen text.*restart/,
+    });
+    await assert.rejects(controller.observe(), /Mismatched host response/);
+  });
+
 test("malformed media and mismatched responses fail closed", async (t) => {
   let response = 0;
   const controller = await fixture(t, ({ id }) => encode([

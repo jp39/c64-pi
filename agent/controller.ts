@@ -70,6 +70,16 @@ export class Controller {
             throw new Error("Invalid host header length");
           }
           const metadata = JSON.parse(bytes.toString("utf8", 4, length + 4));
+          // Hosts built before screen_text reject the unknown op before
+          // parsing its ID. Never accept this as a successful response.
+          if (op === "screen_text" && metadata.version === 1 &&
+              metadata.id === null && metadata.ok === false &&
+              metadata.error === "InvalidRequest" &&
+              metadata.image == null && metadata.audio == null &&
+              bytes.length === length + 4) {
+            throw new RemoteError("The running C64 host does not support " +
+              "screen text. Save your work, then restart it with a new build.");
+          }
           if (metadata.version !== 1 || metadata.id !== id) {
             throw new Error("Mismatched host response");
           }
@@ -111,6 +121,28 @@ export class Controller {
 
   async observe(signal?: AbortSignal) {
     return this.request("observe", { audio_ms: 0 }, signal);
+  }
+
+  async screenText(signal?: AbortSignal) {
+    const { metadata, image, audio } = await this.request(
+      "screen_text", {}, signal);
+    const text = metadata.screen_text;
+    if (image.length || audio.length || !text ||
+        !Array.isArray(text.rows) || text.rows.length !== 25 ||
+        !text.rows.every((row: unknown) => typeof row === "string" &&
+          row.length === 40 && /^[\x20-\x7e]+$/.test(row))) {
+      throw new Error("Invalid host text grid");
+    }
+    const unknown = text.rows.join("").split("~").length - 1;
+    const counters = [unknown, text.captured_ns, text.sequence,
+      metadata.snapshot_ns, metadata.epoch];
+    if (unknown !== text.unknown_cells || counters.some((counter) =>
+      !Number.isSafeInteger(counter) || counter < 0)) {
+      throw new Error("Invalid host text metadata");
+    }
+    return { rows: text.rows as string[], unknown_cells: unknown,
+      captured_ns: text.captured_ns, sequence: text.sequence,
+      snapshot_ns: metadata.snapshot_ns, epoch: metadata.epoch };
   }
 
   async status(signal?: AbortSignal) {

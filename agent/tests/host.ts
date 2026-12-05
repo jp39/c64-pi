@@ -64,6 +64,8 @@ const api = await apiFixture(async (body, turn) => {
   assert.ok(body.messages[0].content.startsWith("You are an '80s kid."));
   assert.ok(!JSON.stringify(body).includes("fixture-secret"));
   if (turn === 1) {
+    assert.equal(findImages(body.messages).length, 0,
+      "A task must not start with an unsolicited screenshot");
     const before = (await controller.observe()).metadata.image.sequence;
     await sleep(500);
     framesWhileThinking = (await controller.observe()).metadata.image.sequence -
@@ -82,16 +84,16 @@ const api = await apiFixture(async (body, turn) => {
     3: [{ name: "type", args: { text: program } }],
     4: [{ name: "wait", args: { milliseconds: 4000 } },
       { name: "wait", args: { milliseconds: 4000 } },
-      { name: "observe", args: {} }],
+      { name: "observe", args: { text: false } }],
     5: [{ name: "reset", args: {} },
       { name: "wait", args: { milliseconds: 3000 } },
-      { name: "observe", args: {} }],
+      { name: "observe", args: { text: false } }],
     6: [{ name: "type", args: { text: 'LOAD "RESIDENT",8\n' } }],
     7: [{ name: "wait", args: { milliseconds: 4000 } },
       { name: "wait", args: { milliseconds: 4000 } }],
     8: [{ name: "type", args: { text: "RUN\n" } }],
     9: [{ name: "wait", args: { milliseconds: 500 } },
-      { name: "observe", args: {} }],
+      { name: "observe", args: { text: false } }],
     10: [],
   };
   if (turn === 2) {

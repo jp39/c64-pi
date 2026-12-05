@@ -12,6 +12,27 @@ const result = (value: unknown): Result => ({
   details: value && typeof value === "object" && "error" in value ?
     { error: value.error } : {},
 });
+// The operator preview and the model use the same read-only result builders.
+export function screenReaders(controller: Controller) {
+  return {
+    async observe(text: boolean, signal?: AbortSignal): Promise<Result> {
+      if (text) return result(await controller.screenText(signal));
+      const capture = await controller.observe(signal);
+      const output = result(capture.metadata);
+      output.content.push({ type: "image", mimeType: "image/png",
+        data: capture.image.toString("base64") });
+      return output;
+    },
+    async listDisks(signal?: AbortSignal): Promise<Result> {
+      const capture = await controller.request("list_disks", {}, signal);
+      return result(capture.metadata.disks);
+    },
+    async status(signal?: AbortSignal): Promise<Result> {
+      return result(await controller.status(signal));
+    },
+  };
+}
+
 const object = (fields: Record<string, TSchema> = {}) =>
   T.Object(fields, { additionalProperties: false });
 const integer = (minimum: number, maximum: number) =>
@@ -59,14 +80,15 @@ export function createTools(controller: Controller, shelf: Bookshelf,
   const control = (op: string, args: any, signal?: AbortSignal) =>
     controller.command(op, args, signal).then(result);
 
-  add("observe", "Look at the television screen and its capture time.",
-    object(), async (_args, signal) => {
-      const capture = await controller.observe(signal);
-      const output = result(capture.metadata);
-      output.content.push({ type: "image", mimeType: "image/png",
-        data: capture.image.toString("base64") });
-      return output;
-    }, true);
+  const readers = screenReaders(controller);
+  add("observe", 'Look at the television. Required: pass {"text":true} ' +
+    'for a text grid or {"text":false} for a screenshot. Never pass {}. ' +
+    "Tildes mark unreadable cells. Choose a screenshot if text fails, " +
+    "is unclear, or graphics are present.",
+    object({ text: T.Boolean({
+      description: "Required. true = text grid; false = screenshot.",
+    }) }),
+    ({ text }, signal) => readers.observe(text, signal), true);
   add("type", "Type up to 4096 ASCII characters in ordered batches. " +
     "Keep BASIC source lines within 80 characters. Waits for typing, NOT " +
     "completion of LOAD or SAVE. Never replay a partly entered program.",
@@ -115,8 +137,7 @@ export function createTools(controller: Controller, shelf: Bookshelf,
       }, signal);
     }, true);
   add("list_disks", "Read disk-box labels and IDs, NOT files inside disks.",
-    object(), async (_args, signal) => result((await controller.request(
-      "list_disks", {}, signal)).metadata.disks), true);
+    object(), (_args, signal) => readers.listDisks(signal), true);
   add("insert_disk", "Insert a persistent working disk from the disk box.",
     object({ disk_id: T.String({ pattern: "^[0-9a-f]{64}$" }),
       readonly: T.Optional(T.Boolean()) }),
@@ -129,7 +150,7 @@ export function createTools(controller: Controller, shelf: Bookshelf,
       (args, signal) => control(op, args, signal), true);
   }
   add("status", "Check keyboard, joystick, disk, and typing state.", object(),
-    async (_args, signal) => result(await controller.status(signal)), true);
+    (_args, signal) => readers.status(signal), true);
   add("wait", "Let the computer run for up to five seconds.",
     object({ milliseconds: integer(0, 5000) }), async (args, signal) => {
       const { milliseconds } = args;

@@ -21,9 +21,10 @@ application of Pi, not a second model/provider framework.
 `scripts/c64-pi` starts stock Pi with its normal editor, task lifecycle,
 session picker/resume, model controls, and compaction. It does not implement
 a second conversation UI or model loop. `agent/c64-extension.ts` registers
-the C64 tools, captures a screen per task, enforces the prompt/tool boundary,
-and preserves uncertain-command stops; `agent/launch.ts` starts/reuses the
-host and supplies the isolated profile and restrictions.
+the C64 tools, enforces the prompt/tool boundary, and preserves uncertain
+command stops. `agent/launch.ts` starts or reuses the host and supplies the
+isolated profile and restrictions. The model explicitly chooses text or an
+image when it looks at the screen.
 
 The extension is a narrow Pi adapter. A final `context_with_system`
 projection keeps Pi's appended coding/working-directory context out of the

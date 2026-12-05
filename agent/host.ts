@@ -11,7 +11,7 @@ export class HostStartError extends Error {}
 
 export async function ensureHost(controller: Controller, options: {
   attach?: boolean; disks?: string; diskState?: string; mute?: boolean;
-  root?: string;
+  root?: string; textCharset?: string;
 } = {}) {
   // Probe without changing the existing computer, disks, or inputs.
   try {
@@ -49,6 +49,9 @@ export async function ensureHost(controller: Controller, options: {
   const args = ["--socket", controller.socketPath, "--disks", disks,
     "--disk-state", working, "--output", output];
   if (options.mute) args.push("--mute");
+  if (options.textCharset) {
+    args.push("--text-charset", resolve(options.textCharset));
+  }
 
   // File-backed stdio and a separate process group let the C64 survive the
   // resident's Ctrl+C/exit. Do not pass common credential variables onward.

@@ -72,6 +72,39 @@ test("bookshelf: literal search, ranges, bounded excerpts, no symlinks",
     assert.equal((await shelf.list())[1].available, false);
   });
 
+test("observation requires an explicit text boolean", async (t) => {
+  const controller = new FakeController();
+  const image = controller.request.bind(controller);
+  const rows = Array<string>(25).fill(" ".repeat(40));
+  const requests: string[] = [];
+  t.mock.method(controller, "request", async (op: string) => {
+    requests.push(op);
+    if (op === "observe") return image(op);
+    assert.equal(op, "screen_text");
+    return { metadata: { epoch: 0, snapshot_ns: 2,
+      screen_text: { rows, unknown_cells: 0, captured_ns: 1, sequence: 1 } },
+    image: Buffer.alloc(0), audio: Buffer.alloc(0) };
+  });
+  const tools = createTools(controller, new Bookshelf(await temporary(t)),
+    () => assert.fail("Not a transport failure"));
+  const observe = tools.find((tool) => tool.name === "observe")!;
+  const call = (args: unknown) => observe.execute("id", args as never,
+    undefined, undefined, {} as any);
+
+  for (const args of [{}, { text: "true" }]) {
+    assert.deepEqual((await call(args)).details,
+      { error: "Invalid tool arguments" });
+  }
+  assert.deepEqual(requests, []);
+
+  const text = await call({ text: true });
+  assert.deepEqual(text.content.map((item) => item.type), ["text"]);
+  const screenshot = await call({ text: false });
+  assert.deepEqual(screenshot.content.map((item) => item.type),
+    ["text", "image"]);
+  assert.deepEqual(requests, ["screen_text", "observe"]);
+});
+
 test("tools reject additional properties and out-of-range controls",
   async (t) => {
     const controller = new FakeController();

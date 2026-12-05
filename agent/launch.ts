@@ -16,7 +16,7 @@ const fixed = new Set(["--session-dir", "--extension", "-e", "--tools", "-t",
   "--append-system-prompt", "--approve", "-a", "--interactive"]);
 const values = new Set(["--agent-dir", "--socket", "--disks", "--disk-state",
   "--manual-dir", "--system-prompt", "--task", "--seconds", "--max-turns",
-  "--base-url", "--api", "--token-env"]);
+  "--base-url", "--api", "--token-env", "--text-charset"]);
 const switches = new Set(["--attach", "--mute", "--no-thinking",
   "--show-thinking", "--ephemeral"]);
 
@@ -141,6 +141,7 @@ async function launch(argv: string[]) {
   if (!informational) {
     const host = await ensureHost(controller, {
       attach: options.has("--attach"), mute: options.has("--mute"), root,
+      textCharset: options.get("--text-charset"),
       disks: resolve(options.get("--disks") ?? join(root, "disks")),
       diskState: resolve(options.get("--disk-state") ??
         join(root, "state/disks")),
