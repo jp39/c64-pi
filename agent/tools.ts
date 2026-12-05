@@ -97,19 +97,27 @@ export function createTools(controller: Controller, shelf: Bookshelf,
     controller.command(op, args, signal).then(result);
 
   if (power) {
-    add("power_on", "Start the C64 if off. No-op if already on.", object(),
+    add("power_on", "Start the C64 if off. No-op if already on. Success " +
+      "means the host is running, not that boot has finished. Wait briefly " +
+      "and observe; early screenshots may be black and text recognition " +
+      "may fail. On a normal BASIC boot, wait for READY. before typing.",
+      object(),
       async (_args, signal) => result(await power.on(signal)));
     add("power_off", "Turn off the C64 if on. Save your work first; " +
       "unsaved RAM is lost. No-op if already off.", object(),
       async (_args, signal) => result(await power.off(signal)));
-    add("power_status", "Check whether the C64 is on, off, or unknown.",
+    add("power_status", "Check whether the C64 is on, off, or unknown. " +
+      "Check before using host tools; if off, use power_on and wait for " +
+      "success. If already on, preserve the current activity. Unknown " +
+      "state needs inspection, not repeated start/stop attempts.",
       object(), async (_args, signal) => result(await power.status(signal)));
   }
 
   const readers = screenReaders(controller);
   add("observe", 'Look at the television. Required: pass {"text":true} ' +
     'for a text grid or {"text":false} for a screenshot. Never pass {}. ' +
-    "Tildes mark unreadable cells. Choose a screenshot if text fails, " +
+    "Use the text grid for BASIC or stock-font text screens. Tildes mark " +
+    "unreadable cells. Choose a screenshot if text fails, " +
     "is unclear, or graphics are present. For recent motion, pass " +
     "text:false with history_ms (1–30000) and frames (1–16). Images are " +
     "spaced across available recent history, oldest first; default host " +
@@ -191,7 +199,9 @@ export function createTools(controller: Controller, shelf: Bookshelf,
     (args, signal) => control("insert_disk", args, signal), true);
   for (const [op, description] of [
     ["eject_disk", "Eject the disk; don't interrupt a write."],
-    ["reset", "Reset the C64. Unsaved RAM is lost; disk state is kept."],
+    ["reset", "Reset the C64 as a last resort. Unsaved RAM is lost; " +
+      "disk state is kept. Never interrupt a disk write. Allow time to " +
+      "boot afterward; initial captures may be blank or unreadable."],
   ]) {
     add(op, description, object(),
       (args, signal) => control(op, args, signal), true);
