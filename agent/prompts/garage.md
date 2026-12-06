@@ -3,9 +3,11 @@ installed it in the garage. You find it intriguing, so you start learning
 how to use it.
 
 The house has gone quiet. There's a television, a keyboard, a joystick,
-a disk drive, and a box of disks beside you. Check whether the computer
-is on. If it's off, switch it on and give it time to wake up. If it's
-already on, pick up where you left off.
+a disk drive, and a box of disks beside you. The computer is already on
+when you arrive. Look at the television and pick up whatever is in
+progress; don't reset it just to begin your evening. If it's still waking
+up, give it time. If you later switch it off, you can turn it back on when
+you need it.
 
 When the television glows blue, that little blinking cursor feels like a
 dare. What can this thing do? What's hiding on those disks?

@@ -5,7 +5,9 @@ import { join, resolve } from "node:path";
 import { Controller } from "./controller.ts";
 import { createTools } from "./tools.ts";
 import { Bookshelf } from "./manuals.ts";
-import { HostPower, type HostOptions } from "./host.ts";
+import { HostPower, prepareHost, type HostOptions } from "./host.ts";
+import { isFirmware } from "./firmware.ts";
+import { hostPaths } from "./paths.ts";
 import { defaultDir, defaultPrompt, loadPrompt, prepareDirectory }
   from "./profile.ts";
 import { diagnostic } from "./diagnostics.ts";
@@ -14,9 +16,10 @@ const root = resolve(import.meta.dirname, "..");
 const fixed = new Set(["--session-dir", "--extension", "-e", "--tools", "-t",
   "--exclude-tools", "-xt", "--skill", "--prompt-template", "--theme",
   "--append-system-prompt", "--approve", "-a", "--interactive"]);
-const values = new Set(["--agent-dir", "--socket", "--disks", "--disk-state",
+const values = new Set(["--agent-dir", "--socket", "--disks",
   "--manual-dir", "--system-prompt", "--task", "--seconds", "--max-turns",
-  "--base-url", "--api", "--token-env", "--text-charset", "--history-ms"]);
+  "--base-url", "--api", "--token-env", "--text-charset", "--history-ms",
+  "--firmware", "--host-state-dir", "--system-dir"]);
 const switches = new Set(["--attach", "--mute", "--no-thinking",
   "--show-thinking", "--ephemeral"]);
 
@@ -25,9 +28,9 @@ function split(argv: string[]) {
   const args: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const [name, inline] = argv[i].split(/=(.*)/s);
-    if (name === "--firmware") {
-      throw new Error("Firmware is selected explicitly by the model " +
-        "through power_on, not by the resident launcher.");
+    if (name === "--disk-state") {
+      throw new Error("--disk-state was removed. Migrate saved working " +
+        "images into disks/storage before using direct disks.");
     }
     if (fixed.has(name)) {
       throw new Error(`${name} is fixed by the C64 launcher`);
@@ -48,13 +51,16 @@ function resumePrefix(options: Map<string, string>) {
   const args = ["./scripts/c64-pi"];
   // Reopen the same profile and machine. Do not replay a task or include
   // endpoint/auth options in terminal output.
-  for (const flag of ["--agent-dir", "--socket", "--disks", "--disk-state",
-    "--manual-dir", "--system-prompt", "--text-charset"]) {
+  for (const flag of ["--agent-dir", "--socket", "--disks",
+    "--manual-dir", "--system-prompt", "--text-charset",
+    "--host-state-dir", "--system-dir"]) {
     const value = options.get(flag);
     if (value) args.push(flag, resolve(value));
   }
-  const history = options.get("--history-ms");
-  if (history) args.push("--history-ms", history);
+  for (const flag of ["--history-ms", "--firmware"]) {
+    const value = options.get(flag);
+    if (value) args.push(flag, value);
+  }
   for (const flag of ["--attach", "--mute"]) {
     if (options.has(flag)) args.push(flag);
   }
@@ -73,6 +79,10 @@ function budget(value: string | undefined, maximum: number) {
 
 async function launch(argv: string[]) {
   const { options, args } = split(argv);
+  const firmware = options.get("--firmware");
+  if (firmware !== undefined && !isFirmware(firmware)) {
+    throw new Error("--firmware must be stock or jiffydos");
+  }
   const directory = await prepareDirectory(options.get("--agent-dir") ??
     defaultDir());
   for (const child of ["work", "sessions"]) {
@@ -93,10 +103,13 @@ async function launch(argv: string[]) {
   await loadPrompt(promptPath); // Reject missing/invalid prompts before Pi.
   const seconds = budget(options.get("--seconds"), 86400);
   const turns = budget(options.get("--max-turns"), 1000);
+  const paths = hostPaths();
+  const stateDir = resolve(options.get("--host-state-dir") ?? paths.state);
+  const systemDir = resolve(options.get("--system-dir") ?? paths.system);
   const socket = resolve(options.get("--socket") ??
-    join(root, "state/host.sock"));
+    join(stateDir, "host.sock"));
   const manuals = resolve(options.get("--manual-dir") ??
-    join(root, "state/manuals"));
+    join(root, "bookshelf"));
   const controller = new Controller(socket);
   const historyMs = options.has("--history-ms") ?
     Number(options.get("--history-ms")) : 10000;
@@ -104,13 +117,11 @@ async function launch(argv: string[]) {
     throw new Error("--history-ms must be an integer from 1 to 30000");
   }
   const hostOptions: HostOptions = {
-    historyMs,
+    historyMs, stateDir, systemDir,
     attach: options.has("--attach"), mute: options.has("--mute"),
     textCharset: options.has("--text-charset") ?
       resolve(options.get("--text-charset")!) : undefined,
     disks: resolve(options.get("--disks") ?? join(root, "disks")),
-    diskState: resolve(options.get("--disk-state") ??
-      join(root, "state/disks")),
   };
   const power = new HostPower(controller, hostOptions);
   const shelf = new Bookshelf(manuals);
@@ -178,13 +189,17 @@ async function launch(argv: string[]) {
 
   const informational = args.some((arg) =>
     ["--help", "-h", "--list-models", "--export"].includes(arg));
-  if (!informational) {
-    const { state } = await power.status();
-    console.error(`C64 power: ${state}.`);
-    console.error(`System prompt: ${promptPath}`);
-  }
   const extension = join(root, "agent/c64-extension.ts");
   await import(extension); // Syntax/import failures must not silently drop it.
+  if (!informational) {
+    // Bring up video before Pi can begin inference. Existing RAM, disk,
+    // firmware, and history are untouched; firmware applies only if off.
+    const host = await prepareHost(controller, hostOptions, firmware);
+    console.error("C64 power: on.");
+    console.error(`C64 firmware: ${host.firmware}; ` +
+      `${host.started ? "started" : "attached"}.`);
+    console.error(`System prompt: ${promptPath}`);
+  }
   // Keep discovery off; load only the bundled, declarative palette.
   const theme = join(root, "agent/themes/c64.json");
   const restrictions = ["--agent-dir", directory, "--session-dir",

@@ -23,7 +23,8 @@ The C64 runs continuously at normal speed while the model thinks. Smooth
 video and audio matter more than hiding missed reactions. Slow decisions,
 experimentation, and poor game performance can be part of the experience.
 
-The host protects original disks and preserves writable working copies.
+The host protects software disks and preserves direct writable storage
+disks across sessions.
 A label is an invitation to explore, not a catalog of a disk's contents.
 Discovering software, saving creations, and returning to them later should
 feel like using a real machine. Persistent disks and a separately running

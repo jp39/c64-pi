@@ -98,7 +98,7 @@ export function createTools(controller: Controller, shelf: Bookshelf,
 
   if (power) {
     add("power_on", "Start the C64 if off. Required: explicitly choose " +
-      "firmware: stock or jiffydos on every call; there is no default. " +
+      "firmware: stock or jiffydos on every call; this tool has no default. " +
       "Check power_status first. JiffyDOS speeds compatible disk transfers, " +
       "not the CPU or typing. Consult the jiffydos manual for commands. " +
       "Missing ROMs are an error, never a fallback to stock. Already on " +
@@ -116,7 +116,8 @@ export function createTools(controller: Controller, shelf: Bookshelf,
       "unsaved RAM is lost. No-op if already off.", object(),
       async (_args, signal) => result(await power.off(signal)));
     add("power_status", "Check power state, active firmware (or unknown), " +
-      "and available firmware profiles. " +
+      "and available firmware profiles. The launcher normally starts or " +
+      "attaches to the computer before your turn. " +
       "Check before using host tools; if off, use power_on and wait for " +
       "success. If already on, preserve the current activity. Unknown " +
       "state needs inspection, not repeated start/stop attempts.",
@@ -227,9 +228,12 @@ export function createTools(controller: Controller, shelf: Bookshelf,
         ...(buttons.length ? { duration_ms: duration_ms ?? 1000 } : {}),
       }, signal);
     }, true);
-  add("list_disks", "Read disk-box labels and IDs, NOT files inside disks.",
+  add("list_disks", "Read disk-box labels, IDs, and readonly policy, NOT " +
+    "files inside disks. Software is protected; storage disks keep saves.",
     object(), (_args, signal) => readers.listDisks(signal), true);
-  add("insert_disk", "Insert a persistent working disk from the disk box.",
+  add("insert_disk", "Insert a disk from the disk box. Software is always " +
+    "write-protected, even with readonly:false. Storage disks are writable " +
+    "unless readonly:true; saves persist across sessions.",
     object({ disk_id: T.String({ pattern: "^[0-9a-f]{64}$" }),
       readonly: T.Optional(T.Boolean()) }),
     (args, signal) => control("insert_disk", args, signal), true);

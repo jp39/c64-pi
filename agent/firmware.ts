@@ -9,12 +9,12 @@ export function isFirmware(value: unknown): value is Firmware {
   return value === "stock" || value === "jiffydos";
 }
 
-export async function availableFirmware(root: string): Promise<Firmware[]> {
+export async function availableFirmware(system: string): Promise<Firmware[]> {
   const files = [["JiffyDOS_C64.bin", 8192],
     ["JiffyDOS_1541-II.bin", 16384]] as const;
   try {
     for (const [name, size] of files) {
-      const info = await lstat(join(root, "state/system/vice", name));
+      const info = await lstat(join(system, "vice", name));
       if (!info.isFile() || info.size !== size) return ["stock"];
     }
     return ["stock", "jiffydos"];

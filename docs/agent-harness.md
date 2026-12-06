@@ -21,23 +21,38 @@ run `npm ci` once, then launch the resident:
 In Pi, use `/login` to sign in and `/model` to choose a model that supports
 images and function tools. Then enter a task.
 
-The launcher checks the C64 at `state/host.sock` but doesn't start it.
-If no host is running, the computer stays off until the model calls
-`power_on` or you start the host manually. `power_on` starts the built
-`zig-out/bin/c64-host` and waits for a video frame.
+Before opening Pi, the launcher checks the C64 at the XDG state socket,
+normally `~/.local/state/c64-resident/host.sock`.
+A responsive host is reused without resetting RAM, disks, firmware, or
+history, including older hosts whose firmware is unknown. If off, the
+launcher starts `zig-out/bin/c64-host` and waits for a video frame before
+inference can begin. This is video readiness, not a boot-complete signal;
+the model should observe and wait for READY before entering BASIC commands.
+
+New hosts prefer JiffyDOS when the licensed ROM pair is available; otherwise
+stock is selected before launch. Use `--firmware stock` or
+`--firmware jiffydos` to require a profile for a new host. Explicit JiffyDOS
+without the required ROMs is an error. The launcher reports the actual
+firmware and whether it started or attached. No failed launch is retried or
+switched to another firmware. `--help`, `--list-models`, and `--export` do
+not start a host.
 
 Once powered on, the C64 runs separately from Pi. Ctrl+C, a turn/time
 budget, or resident exit does not stop it. A later resident session can
 reuse the same machine without resetting RAM or disks. To shut it down,
 ask the model to power it off, close the C64 window, or send SIGTERM to
-the host. Startup logs and the PID file for model-started hosts are in
-an ignored `captures/host-*/` directory.
+the host. Startup logs and the PID file for launcher/model-started hosts are in
+the XDG state `hosts/host-*/` directory. See
+[storage layout](storage-layout.md) for all paths and operator overrides.
 
-Use `--attach` to prevent the resident from spawning a host; it can still
-use or power off its configured running host. Use `--socket PATH` to select
-a computer, and `--disks DIR`, `--disk-state DIR`, or `--mute` to configure
-a newly started host. Defaults are `disks/` and `state/disks/`; missing
-source/socket directories are created. Startup options do not reconfigure
+Use `--attach` to require a responsive existing host; off/unknown state
+fails before Pi starts. It can still use or power off that configured host,
+but cannot power it back on. Use `--socket PATH` to select
+a computer, and `--disks DIR` or `--mute` to configure a newly started
+host. The default collection is `disks/`; missing collection/socket
+directories are created. Software mounts read-only, while `storage/`
+contains direct persistent writable images. `--disk-state` was removed;
+see [disk layout and migration](live-controls.md#disk-collection-and-persistence). Startup options do not reconfigure
 a running C64.
 Put disk images in the source collection before starting the host: its
 catalog is scanned at startup, not hot-reloaded. The launcher never deletes
@@ -48,7 +63,9 @@ Manual host startup remains available:
 
 ```bash
 mkdir -p disks state
-./zig-out/bin/c64-host --socket state/host.sock --disks disks
+host_state="${XDG_STATE_HOME:-$HOME/.local/state}/c64-resident"
+mkdir -p "$host_state"
+./zig-out/bin/c64-host --socket "$host_state/host.sock" --disks disks
 # In another terminal:
 ./scripts/c64-pi --attach
 ```
@@ -147,14 +164,16 @@ The character gets exactly these tools:
 
 - `power_status`: live power state, active firmware (or unknown), and
   available profiles. Firmware is null when off.
-- `power_on`: required `firmware: "stock" | "jiffydos"` on every call. There
-  is no resident startup default or launcher firmware option. Selection
-  reuses a matching host, but rejects a different/unknown active firmware.
-  It never restarts the machine or silently falls back to stock.
+- `power_on`: required `firmware: "stock" | "jiffydos"` on every call, with
+  no tool default. This is separate from the launcher's startup preference.
+  Model selection reuses a matching host, but rejects a different/unknown
+  active firmware. It never restarts the machine or falls back to stock.
 - `power_off`: cleanly stop the configured host; no arguments and a no-op
   when already off. Save unsaved work first. Older hosts without graceful
   power-off must be stopped by the operator.
 - `observe`: current television text or picture, epoch, and timestamp.
+  Text includes recognized Unicode ROM symbols, 40 cells per row; see
+  [symbol mapping and compatibility](text-symbols.md).
   With `text:false`, optional `history_ms` (1–30000) and `frames` (1–16)
   together return chronological images sampled across recent history.
   Default retention is 10000 ms; `--history-ms` configures a newly started
@@ -167,7 +186,8 @@ The character gets exactly these tools:
 - `keys`: independent down/up, finite duration, keyboard-only release-all.
 - `joystick`: finite controls on physical port 1 or 2; `[]` neutralizes.
 - `list_disks`: IDs and disk labels, not files inside disks.
-- `insert_disk` / `eject_disk`: persistent working disks by catalog ID.
+- `insert_disk` / `eject_disk`: direct disks by catalog ID. Software is
+  always read-only; `readonly:true` can also protect a storage disk.
 - `reset`: C64 recovery, preserving disk/eject intent but losing RAM.
 - `status`: keyboard/joystick/typing/disk state, not CPU/RAM inspection.
 - `wait`: let the machine keep running for up to five seconds.
@@ -180,10 +200,17 @@ remove the socket or start a competing host.
 No shell, evaluator, general RPC, arbitrary file reader/writer, URL fetch,
 web search, or credential tool is registered. Parameters reject additional
 fields and constrain ranges. The native host independently validates every
-request and owns input expiry. All tools execute sequentially, at most eight
-calls per assistant response. Disk contents must be discovered through the
-C64. Normal keyboard-entered C64 programs can use the computer's own BASIC
-and hardware; there is no privileged host-side memory shortcut.
+request and owns input expiry. All tools execute sequentially, at most 32
+calls per assistant response across all tools. Every tool description states
+this limit. An oversized batch is rejected in full before execution, with
+recoverable tool errors asking the model for smaller batches and new call
+IDs. The resident never truncates, splits, or replays the batch itself.
+Non-C64 tools, repeated call IDs, transport failures, and uncertain mutations
+still stop the task; an oversized batch cannot bypass those checks.
+
+Disk contents must be discovered through the C64. Normal keyboard-entered
+C64 programs can use the computer's own BASIC and hardware; there is no
+privileged host-side memory shortcut.
 
 The current Pi SDK message interface supports text/images, not audio input.
 The resident is therefore **screen-only**:
@@ -238,10 +265,17 @@ leaves the old host running.
 The original **Commodore 64 User's Guide** and **Programmer's Reference
 Guide** are available as Project 64 text transcriptions in the Zimmers
 archive. From the repository root, run `./scripts/fetch-manuals.sh` to
-install both guides into `state/manuals/` without starting Pi. The script
+install both guides into `bookshelf/` without starting Pi. The script
 limits downloads to 2 MiB per book and does not overwrite existing files.
 For a different shelf, pass the same directory to the script and to
 `./scripts/c64-pi --manual-dir DIR`.
+
+`bookshelf/*.txt` is the active bookshelf, not a per-session copy.
+Pi's isolated `work/` directory does not contain another copy. Manual files
+under OS temporary `c64-pi-*/manuals/` are synthetic integration-test fixtures,
+alongside disposable test disks, and may be removed after the tests finish.
+JiffyDOS PDFs under `bookshelf/jiffydos/` are optional original reference
+and installation documents; the resident reads only the shelf-root text.
 
 These historical texts are **not MIT-licensed** or bundled with the
 application. Review archive notices
@@ -253,7 +287,10 @@ matching snippets at a time), and read up to 120 transcription lines or
 Some diagrams, symbols, and listings are incomplete in the text editions.
 Book IDs are fixed, symlinks/device files are rejected, and text is cached
 for the session. The optional `jiffydos` manual is v6.01 extracted text;
-see [JiffyDOS setup](jiffydos.md) for ROM and shelf installation. Missing
+see [JiffyDOS setup](jiffydos.md) for ROM and shelf installation. The
+optional [Turbo Macro Pro reference](turbo-macro-pro.md), fixed ID
+`turbo-macro-pro`, combines native editor instructions and shared TMPx
+syntax with portability warnings and normalized C64 key names. Missing
 books are reported unavailable. The model cannot download books, choose
 filenames, or access other host files.
 

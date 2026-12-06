@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller } from "../controller.ts";
-import { ensureHost, HostPower } from "../host.ts";
+import { ensureHost, HostPower, prepareHost } from "../host.ts";
 import { png } from "./fixture.ts";
 import { availableFirmware } from "../firmware.ts";
 
@@ -17,13 +17,22 @@ async function directory(t: any) {
   return root;
 }
 
+function configuration(root: string) {
+  return { root, systemDir: root, stateDir: join(root, "runtime") };
+}
+
 test("attach-only and missing build never start a process", async (t) => {
   const root = await directory(t);
   const controller = new Controller(join(root, "host.sock"));
 
   await assert.rejects(ensureHost(controller, "stock", { attach: true }),
     /omit --attach/);
-  await assert.rejects(ensureHost(controller, "stock", { root }),
+  await assert.rejects(ensureHost(controller, "stock", configuration(root)),
+    /Build the C64 host/);
+  await assert.rejects(prepareHost(controller, {
+    ...configuration(root), attach: true,
+  }), /omit --attach/);
+  await assert.rejects(prepareHost(controller, configuration(root)),
     /Build the C64 host/);
 });
 
@@ -31,11 +40,11 @@ test("JiffyDOS requires a complete regular ROM pair without fallback",
   async (t) => {
     const root = await directory(t);
     const power = new HostPower(new Controller(join(root, "host.sock")),
-      { root });
+      configuration(root));
     assert.deepEqual(await availableFirmware(root), ["stock"]);
     await assert.rejects(power.on("jiffydos"), /unavailable/);
 
-    const roms = join(root, "state/system/vice");
+    const roms = join(root, "vice");
     await mkdir(roms, { recursive: true });
     await writeFile(join(roms, "JiffyDOS_C64.bin"), Buffer.alloc(8192));
     assert.deepEqual(await availableFirmware(root), ["stock"]);
@@ -59,9 +68,11 @@ test("occupied socket paths and symlinks are never removed", async (t) => {
   await symlink(target, path);
 
   const controller = new Controller(path);
-  const power = new HostPower(controller, { root });
-  await assert.rejects(ensureHost(controller, "stock", { root }),
+  const power = new HostPower(controller, configuration(root));
+  await assert.rejects(ensureHost(controller, "stock", configuration(root)),
     /already exists/);
+  await assert.rejects(prepareHost(controller, configuration(root)),
+    /power state is unknown/);
   assert.deepEqual(await power.status(), { state: "unknown",
     firmware: "unknown",
     available_firmware: ["stock"] });
@@ -69,11 +80,27 @@ test("occupied socket paths and symlinks are never removed", async (t) => {
   assert.equal(await readFile(target, "utf8"), "precious");
 });
 
-test("launch waits for video and subsequent runs reuse the same host",
-  async (t) => {
-    const root = await directory(t);
-    const binary = join(root, "zig-out/bin/c64-host");
-    await writeFile(binary, `#!/usr/bin/env node
+const startupCases = [
+  { label: "stock without ROMs", roms: false, requested: undefined,
+    expected: "stock" },
+  { label: "JiffyDOS when available", roms: true, requested: undefined,
+    expected: "jiffydos" },
+  { label: "explicit stock with ROMs", roms: true, requested: "stock",
+    expected: "stock" },
+] as const;
+for (const selection of startupCases) {
+  test(`launch selects ${selection.label}, waits for video, and reuses`,
+    async (t) => {
+      const root = await directory(t);
+      if (selection.roms) {
+        const roms = join(root, "vice");
+        await mkdir(roms, { recursive: true });
+        await writeFile(join(roms, "JiffyDOS_C64.bin"), Buffer.alloc(8192));
+        await writeFile(join(roms, "JiffyDOS_1541-II.bin"),
+          Buffer.alloc(16384));
+      }
+      const binary = join(root, "zig-out/bin/c64-host");
+      await writeFile(binary, `#!/usr/bin/env node
 const { createServer } = require('node:net');
 const args = process.argv.slice(2);
 const path = args[args.indexOf('--socket') + 1];
@@ -102,37 +129,47 @@ const server = createServer(socket => {
 server.listen(path);
 process.on('SIGTERM', () => server.close(() => process.exit(0)));
 `, { mode: 0o700 });
-    const original = process.env;
-    process.env = { ...original, C64_TEST_API_TOKEN: "fixture-secret",
-      C64_COMPATIBLE: "private provider config" };
-    t.after(() => { process.env = original; });
-    const controller = new Controller(join(root, "state/host.sock"));
-    const options = { root, disks: join(root, "originals"),
-      diskState: join(root, "working") };
-    const first = await ensureHost(controller, "stock", options);
-    assert.equal(first.started, true);
-    assert.ok(first.pid);
-    t.after(async () => {
-      process.kill(first.pid!, "SIGTERM");
-      for (let i = 0; i < 100; i++) {
-        try { process.kill(first.pid!, 0); } catch { return; }
-        await sleep(20);
-      }
-      process.kill(first.pid!, "SIGKILL");
-    });
+      const original = process.env;
+      process.env = { ...original, C64_TEST_API_TOKEN: "fixture-secret",
+        C64_COMPATIBLE: "private provider config" };
+      t.after(() => { process.env = original; });
+      const controller = new Controller(join(root, "state/host.sock"));
+      const options = { ...configuration(root),
+        disks: join(root, "disks") };
+      const first = await prepareHost(controller, options, selection.requested);
+      assert.ok("pid" in first && first.pid);
+      t.after(async () => {
+        process.kill(first.pid!, "SIGTERM");
+        for (let i = 0; i < 100; i++) {
+          try { process.kill(first.pid!, 0); } catch { return; }
+          await sleep(20);
+        }
+        process.kill(first.pid!, "SIGKILL");
+      });
 
-    const status = await controller.status();
-    assert.equal(status.pid, first.pid);
-    assert.equal(status.observations, 2,
-      "A listening socket without video must not finish startup");
-    assert.equal(status.token, false);
-    assert.deepEqual((await controller.observe()).image, png);
-    assert.deepEqual(await ensureHost(controller, "stock", options),
-      { started: false, firmware: "stock" });
-    assert.deepEqual(await ensureHost(controller, "stock", { attach: true }),
-      { started: false, firmware: "stock" });
-    assert.equal((await controller.status()).pid, first.pid);
+      const status = await controller.status();
+
+      assert.equal(first.started, true);
+      assert.equal(first.firmware, selection.expected);
+      assert.equal(status.pid, first.pid);
+      assert.equal(status.observations, 2,
+        "A listening socket without video must not finish startup");
+      assert.equal(status.token, false);
+      assert.deepEqual((await controller.observe()).image, png);
+      const expected = { started: false, firmware: selection.expected };
+      assert.deepEqual(await ensureHost(controller, selection.expected,
+        options), expected);
+      assert.deepEqual(await ensureHost(controller, selection.expected,
+        { attach: true }), expected);
+      // Operator startup preferences never change a running machine, even
+      // when the requested profile differs or its local ROMs are missing.
+      const other = selection.expected === "stock" ? "jiffydos" : "stock";
+      assert.deepEqual(await prepareHost(controller, options, other), expected);
+      assert.deepEqual(await prepareHost(controller,
+        { ...options, attach: true }, other), expected);
+      assert.equal((await controller.status()).pid, first.pid);
   });
+}
 
 test("failed native launch reports its log, not a login error", async (t) => {
   const root = await directory(t);
@@ -141,6 +178,7 @@ test("failed native launch reports its log, not a login error", async (t) => {
   const controller = new Controller(join(root, "host.sock"));
 
   await assert.rejects(ensureHost(controller, "stock", {
-    root, disks: join(root, "originals"), diskState: join(root, "working"),
+    root, systemDir: root, stateDir: join(root, "runtime"),
+    disks: join(root, "disks"),
   }), /C64 host exited during startup.*host\.log/);
 });

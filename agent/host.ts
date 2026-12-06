@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Controller, RemoteError } from "./controller.ts";
 import { availableFirmware, isFirmware, FirmwareSelectionError,
   type Firmware } from "./firmware.ts";
+import { hostPaths } from "./paths.ts";
 
 export class HostStartError extends Error {}
 export class HostPowerUncertain extends Error {}
@@ -15,11 +16,12 @@ export class HostPowerUncertain extends Error {}
 export interface HostOptions {
   attach?: boolean;
   disks?: string;
-  diskState?: string;
   mute?: boolean;
   root?: string;
   textCharset?: string;
   historyMs?: number;
+  stateDir?: string;
+  systemDir?: string;
 }
 
 async function socketAt(path: string) {
@@ -94,7 +96,10 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
     throw new HostStartError("History retention must be 1..30000 ms");
   }
   const root = options.root ?? resolve(import.meta.dirname, "..");
-  if (!(await availableFirmware(root)).includes(firmware)) {
+  const paths = hostPaths();
+  const system = options.systemDir ?? paths.system;
+  const state = options.stateDir ?? paths.state;
+  if (!(await availableFirmware(system)).includes(firmware)) {
     throw new FirmwareSelectionError("JiffyDOS is unavailable. Have the " +
       "operator install the licensed C64 and 1541-II ROM pair. " +
       "No host was started; stock firmware was not substituted.");
@@ -106,15 +111,16 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
       "./scripts/zig build -Doptimize=ReleaseSafe");
   }
   const disks = resolve(options.disks ?? "disks");
-  const working = resolve(options.diskState ?? "state/disks");
   await mkdir(disks, { recursive: true });
   await mkdir(dirname(controller.socketPath), { recursive: true, mode: 0o700 });
-  await mkdir(join(root, "captures"), { recursive: true });
-  const output = await mkdtemp(join(root, "captures/host-"));
+  const logs = join(state, "hosts");
+  await mkdir(logs, { recursive: true, mode: 0o700 });
+  const output = await mkdtemp(join(logs, "host-"));
   const logPath = join(output, "host.log");
   const log = await open(logPath, "wx", 0o600);
   const args = ["--socket", controller.socketPath, "--disks", disks,
-    "--disk-state", working, "--output", output, "--firmware", firmware];
+    "--output", output, "--firmware", firmware,
+    "--system-dir", system, "--save-dir", join(state, "saves")];
   if (options.mute) args.push("--mute");
   if (options.historyMs !== undefined) {
     args.push("--history-ms", String(options.historyMs));
@@ -198,17 +204,37 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
   }
 }
 
+// Operator startup attaches without imposing a firmware choice on a live
+// machine. For a fresh host, prefer available JiffyDOS before starting;
+// never retry a failed launch with another profile.
+export async function prepareHost(controller: Controller,
+  options: HostOptions = {}, firmware?: Firmware, signal?: AbortSignal) {
+  const current = await probe(controller, signal);
+  if (current.state === "on") {
+    return { started: false, firmware: current.firmware };
+  }
+  if (current.state === "unknown") {
+    throw new HostStartError("C64 power state is unknown. Inspect the " +
+      "process and socket before starting the resident; nothing changed.");
+  }
+  const available = await availableFirmware(
+    options.systemDir ?? hostPaths().system);
+  const selected = firmware ?? (available.includes("jiffydos") ?
+    "jiffydos" : "stock");
+  return ensureHost(controller, selected, options, signal);
+}
+
 // Model results expose fixed firmware names, never paths, PIDs or logs.
 export class HostPower {
   constructor(private controller: Controller, private options: HostOptions) {}
 
   async status(signal?: AbortSignal) {
     const current = await probe(this.controller, signal);
-    const root = this.options.root ?? resolve(import.meta.dirname, "..");
+    const system = this.options.systemDir ?? hostPaths().system;
     return { state: current.state,
       firmware: current.state === "on" ? current.firmware :
         current.state === "off" ? null : "unknown",
-      available_firmware: await availableFirmware(root) };
+      available_firmware: await availableFirmware(system) };
   }
 
   async requireOn(signal?: AbortSignal) {

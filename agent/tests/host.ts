@@ -5,21 +5,22 @@ import { once } from "node:events";
 import { mkdtemp, mkdir, writeFile, readFile, open } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { createHash } from "node:crypto";
+import { tmpdir } from "node:os";
 import { inflateSync } from "node:zlib";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller } from "../controller.ts";
 import { apiFixture, type Call } from "./fixture.ts";
 
 const root = resolve(import.meta.dirname, "../..");
-await mkdir(join(root, "captures"), { recursive: true });
-const output = await mkdtemp(join(root, "captures/pi-"));
-const originals = join(output, "originals");
+const output = await mkdtemp(join(tmpdir(), "c64-pi-"));
+const collection = join(output, "disks");
 const manuals = join(output, "manuals");
-await mkdir(originals);
+await mkdir(collection);
 await mkdir(manuals);
 await writeFile(join(manuals, "users-guide.txt"),
   "Fixture book.\nA fixture mentions SAVE.\n");
-const source = join(originals, "work.d64");
+await mkdir(join(collection, "storage"));
+const source = join(collection, "storage/work.d64");
 execFileSync("c1541", ["-format", "PI,01", "d64", source], { stdio: "ignore" });
 const hash = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
@@ -115,8 +116,10 @@ const log = await open(join(output, "host.log"), "w");
 const env = { ...process.env, SDL_VIDEODRIVER: "dummy",
   SDL_AUDIODRIVER: "dummy", C64_FIXTURE_TOKEN: "fixture-secret" };
 const host = spawn(join(root, "zig-out/bin/c64-host"), [
-  "--socket", socket, "--disks", originals,
-  "--disk-state", join(output, "working"), "--mute", "--seconds", "100",
+  "--socket", socket, "--disks", collection,
+  "--mute", "--seconds", "100",
+  "--save-dir", join(output, "saves"),
+  "--system-dir", join(output, "system"),
   "--output", join(output, "host"),
 ], { cwd: root, env, stdio: ["ignore", log.fd, log.fd] });
 const hostExit = once(host, "exit");
@@ -160,7 +163,7 @@ try {
   await writeFile(join(output, "final.png"), final.image);
   assert.equal(final.metadata.epoch, boot.metadata.epoch + 1);
   assert.equal(host.exitCode, null, "Agent exit stopped the C64");
-  assert.equal(hash(await readFile(source)), originalHash);
+  assert.notEqual(hash(await readFile(source)), originalHash);
 } finally {
   if (agent?.exitCode === null) agent.kill("SIGKILL");
   host.kill("SIGTERM");
