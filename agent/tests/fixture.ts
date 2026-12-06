@@ -2,7 +2,11 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
 
-export interface Call { name: string; args: Record<string, unknown> }
+export interface Call {
+  id?: string;
+  name: string;
+  args: Record<string, unknown>;
+}
 type FixtureReply = Call[] | { status: number; body: unknown };
 export async function apiFixture(
   respond: (body: any, turn: number) => FixtureReply | Promise<FixtureReply>,
@@ -29,7 +33,8 @@ export async function apiFixture(
         return;
       }
       const delta = calls.length ? { role: "assistant", tool_calls: calls.map(
-        (call, index) => ({ index, id: `fixture-${requests.length}-${index}`,
+        (call, index) => ({ index,
+          id: call.id ?? `fixture-${requests.length}-${index}`,
           type: "function", function: { name: call.name,
             arguments: JSON.stringify(call.args) } }),
       ) } : { role: "assistant", content: "Good night." };

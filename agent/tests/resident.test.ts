@@ -3,27 +3,34 @@ import { test, type TestContext } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { apiFixture } from "./fixture.ts";
+import { apiFixture, type Call } from "./fixture.ts";
+import { maxToolCalls } from "../tools.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 const toolNames = ["power_on", "power_off", "power_status", "observe",
   "type", "keys", "joystick", "list_disks", "insert_disk", "eject_disk",
   "reset", "status", "wait", "list_manuals", "search_manual", "read_manual"];
 
-async function resident(t: TestContext, url: string) {
+async function resident(t: TestContext, url: string,
+  prepare?: (socket: string) => Promise<void>, extra: string[] = []) {
   const directory = await mkdtemp(join(tmpdir(), "c64-resident-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const prompt = "A quiet evening with the computer.\n";
   const path = join(directory, "story.md");
   await writeFile(path, prompt);
+  const socket = join(directory, "host.sock");
+  await (prepare ? prepare(socket) : hostFixture(t, socket, []));
+
   const child = spawn("./scripts/c64-pi", [
     "--agent-dir", join(directory, "profile"), "--socket",
-    join(directory, "absent.sock"), "--attach", "--ephemeral", "--print",
+    socket, "--attach", "--ephemeral", "--print",
     "--system-prompt", path, "--model", "fixture", "--base-url", url,
     "--token-env", "C64_FIXTURE_TOKEN", "--task", "Check the power state.",
+    ...extra,
   ], { cwd: root, detached: true, stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, C64_FIXTURE_TOKEN: "fixture-secret",
       OPENAI_API_KEY: "inherited-private-key",
@@ -70,7 +77,7 @@ for (const status of [400, 429]) {
     });
 }
 
-test("stock Pi sends only the character and fixed tools, without booting",
+test("stock Pi sends only the character and fixed tools, preserving power",
   async (t) => {
     const api = await apiFixture((_body, turn) => turn === 1 ?
       [{ name: "power_status", args: {} }] : []);
@@ -87,6 +94,10 @@ test("stock Pi sends only the character and fixed tools, without booting",
       assert.equal(systems[0].content, prompt);
       assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
         toolNames);
+      for (const tool of body.tools) {
+        assert.ok(tool.function.description.includes(
+          `Batch limit: ${maxToolCalls} total calls per assistant response`));
+      }
       const powerOn = body.tools.find((tool: any) =>
         tool.function.name === "power_on").function;
       assert.deepEqual(powerOn.parameters.required, ["firmware"]);
@@ -98,8 +109,170 @@ test("stock Pi sends only the character and fixed tools, without booting",
     }
     const result = api.requests[1].messages.find((m: any) => m.role === "tool");
     const status = JSON.parse(result.content);
-    assert.equal(status.state, "off");
-    assert.equal(status.firmware, null);
+    assert.equal(status.state, "on");
+    assert.equal(status.firmware, "stock");
     assert.equal(Object.hasOwn(status, "default_firmware"), false);
     assert.ok(status.available_firmware.includes("stock"));
+  });
+
+for (const state of ["off", "unknown"]) {
+  test(`attach-only startup refuses ${state} before inference`, async (t) => {
+    const api = await apiFixture(() => []);
+    t.after(api.close);
+
+    const { code, output, directory } = await resident(t, api.url,
+      async (path) => {
+        if (state === "unknown") await writeFile(path, "keep me");
+      });
+
+    assert.notEqual(code, 0, output);
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, 0);
+    if (state === "unknown") {
+      assert.match(output, /power state is unknown/);
+      assert.equal(await readFile(join(directory, "host.sock"), "utf8"),
+        "keep me");
+    } else {
+      assert.match(output, /No responsive C64 host/);
+      await assert.rejects(lstat(join(directory, "host.sock")),
+        { code: "ENOENT" });
+    }
+  });
+}
+
+test("resident help does not require or start a host", async (t) => {
+  const api = await apiFixture(() => []);
+  t.after(api.close);
+
+  const { code, output, directory } = await resident(t, api.url,
+    async () => {}, ["--help"]);
+
+  assert.equal(code, 0, output);
+  assert.equal(api.requests.length, 0);
+  await assert.rejects(lstat(join(directory, "host.sock")),
+    { code: "ENOENT" });
+});
+
+// A responsive disposable host records wire effects, without running VICE.
+async function hostFixture(t: TestContext, path: string,
+  requests: Record<string, any>[], loseAck = false) {
+  const server = createServer((socket) => {
+    let input = "";
+    socket.on("data", (part) => {
+      input += part;
+      if (!input.endsWith("\n")) return;
+      const request = JSON.parse(input);
+      requests.push(request);
+      // Simulate applying a key press and losing its acknowledgement.
+      if (loseAck && request.op === "keys" && request.down?.length) {
+        socket.end();
+        return;
+      }
+      const json = Buffer.from(JSON.stringify({ version: 1,
+        id: request.id, ok: true, host_pid: 1234, firmware: "stock",
+        state: { typing: false }, command: { status: "applied" },
+      }));
+      const header = Buffer.alloc(4);
+      header.writeUInt32BE(json.length);
+      socket.end(Buffer.concat([header, json]));
+    });
+  });
+  server.listen(path);
+  await once(server, "listening");
+  t.after(() => new Promise<void>((done) => server.close(() => done())));
+}
+
+const press = (key: string): Call => ({ name: "keys",
+  args: { down: [key], duration_ms: 10 } });
+const keyPresses = (requests: Record<string, any>[]) => requests.filter(
+  (request) => request.op === "keys" && request.down?.length);
+
+test("stock Pi accepts the batch limit and recovers after a full rejection",
+  async (t) => {
+    const requests: Record<string, any>[] = [];
+    const api = await apiFixture((body, turn) => {
+      if (turn === 1) return Array.from({ length: maxToolCalls },
+        () => press("a"));
+      const results = body.messages.filter((m: any) => m.role === "tool");
+      if (turn === 2) {
+        assert.equal(results.length, maxToolCalls);
+        for (const result of results) {
+          assert.equal(JSON.parse(result.content).command.status, "applied");
+        }
+        assert.equal(keyPresses(requests).length, maxToolCalls);
+        return Array.from({ length: maxToolCalls + 1 }, () => press("b"));
+      }
+      if (turn === 3) {
+        const rejected = results.slice(-(maxToolCalls + 1));
+        assert.equal(rejected.length, maxToolCalls + 1);
+        for (const result of rejected) {
+          assert.match(result.content,
+            /Rejected entire batch.*No calls from this batch executed/);
+          assert.match(result.content, /Submit smaller batches/);
+        }
+        // Not even a prefix of the oversized mutation batch reached IPC.
+        assert.equal(keyPresses(requests).length, maxToolCalls);
+        return [press("c")];
+      }
+      assert.equal(turn, 4);
+      assert.equal(keyPresses(requests).length, maxToolCalls + 1);
+      return [];
+    });
+    t.after(api.close);
+
+    const { code, output } = await resident(t, api.url,
+      (path) => hostFixture(t, path, requests));
+
+    assert.equal(code, 0, output);
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, 4);
+    assert.deepEqual(keyPresses(requests).map((request) => request.down[0]),
+      [...Array<string>(maxToolCalls).fill("a"), "c"]);
+    assert.ok(!output.includes("Operation aborted"), output);
+  });
+
+const invalidBatches = {
+  "non-C64 call in an oversized batch": {
+    first: [...Array.from({ length: maxToolCalls }, () => press("a")),
+      { name: "not_a_c64_tool", args: {} }],
+    followup: undefined,
+  },
+  "reused IDs after a rejected batch": {
+    first: [{ ...press("a"), id: "rejected-call" },
+      ...Array.from({ length: maxToolCalls }, () => press("b"))],
+    followup: [{ ...press("c"), id: "rejected-call" }],
+  },
+};
+for (const [label, calls] of Object.entries(invalidBatches)) {
+  test(`stock Pi stops before mutations for ${label}`, async (t) => {
+    const requests: Record<string, any>[] = [];
+    const api = await apiFixture((_body, turn) => {
+      if (turn === 1) return calls.first;
+      assert.equal(turn, 2);
+      assert.ok(calls.followup);
+      return calls.followup;
+    });
+    t.after(api.close);
+
+    await resident(t, api.url, (path) => hostFixture(t, path, requests));
+
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, calls.followup ? 2 : 1);
+    assert.equal(keyPresses(requests).length, 0);
+  });
+}
+
+test("stock Pi still stops on uncertain input, without replay or follow-up",
+  async (t) => {
+    const requests: Record<string, any>[] = [];
+    const api = await apiFixture(() => [press("a"), press("b")]);
+    t.after(api.close);
+
+    await resident(t, api.url,
+      (path) => hostFixture(t, path, requests, true));
+
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, 1);
+    assert.deepEqual(keyPresses(requests).map((request) => request.down[0]),
+      ["a"]);
   });

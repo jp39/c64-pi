@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { lstat } from "node:fs/promises";
 import { Controller, CommandUncertain } from "./controller.ts";
 import { Bookshelf } from "./manuals.ts";
-import { createTools } from "./tools.ts";
+import { createTools, maxToolCalls } from "./tools.ts";
 import { registerC64Command } from "./debug-commands.ts";
 import { HostPower, HostPowerUncertain } from "./host.ts";
 import { loadPrompt } from "./profile.ts";
@@ -36,6 +36,7 @@ export default function c64Extension(pi: ExtensionAPI) {
   let failure: Error | undefined;
   let current: ExtensionContext | undefined;
   const seen = new Set<string>();
+  const rejected = new Map<string, string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let turns = 0;
   const seconds = Number(process.env.C64_SECONDS ?? Infinity);
@@ -159,17 +160,37 @@ export default function c64Extension(pi: ExtensionAPI) {
     if (event.message.role !== "assistant") return;
     const calls = event.message.content.filter((part) =>
       part.type === "toolCall");
-    if (calls.length > 8 || calls.some((call) => !names.includes(call.name))) {
-      stop(new Error("Invalid C64 tool-call batch; agent stopped"));
+    rejected.clear();
+    const ids = calls.map((call) => call.id);
+    // Validate the entire batch before any call can mutate the machine.
+    // Non-C64 tools and reused IDs remain fatal, even in a large batch.
+    if (new Set(ids).size !== ids.length || calls.some((call) =>
+      !names.includes(call.name) || seen.has(call.id))) {
+      stop(new Error("Repeated or non-C64 call; agent stopped"));
+      return;
+    }
+    if (calls.length > maxToolCalls) {
+      const reason = `Rejected entire batch of ${calls.length} tool calls: ` +
+        `limit ${maxToolCalls} per assistant response across all tools. ` +
+        "No calls from this batch executed. Submit smaller batches with " +
+        "new call IDs; do not assume any input was applied.";
+      for (const id of ids) {
+        // Consume rejected IDs too. Recovery is a fresh model decision,
+        // not permission to replay calls or run a truncated prefix.
+        seen.add(id);
+        rejected.set(id, reason);
+      }
     }
   });
   pi.on("tool_call", (event, ctx) => {
     current = ctx;
     if (failure || !names.includes(event.toolName) ||
-        seen.has(event.toolCallId)) {
+        (seen.has(event.toolCallId) && !rejected.has(event.toolCallId))) {
       stop(failure ?? new Error("Repeated or non-C64 call; agent stopped"));
       return { block: true, reason: "Resident stopped", terminate: true };
     }
+    const reason = rejected.get(event.toolCallId);
+    if (reason) return { block: true, reason };
     seen.add(event.toolCallId);
   });
   pi.on("turn_start", (_event, ctx) => {

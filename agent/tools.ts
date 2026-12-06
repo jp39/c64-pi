@@ -7,6 +7,13 @@ import { Controller, RemoteError } from "./controller.ts";
 import { Bookshelf, sources } from "./manuals.ts";
 import { HostPowerUncertain, type HostPower } from "./host.ts";
 
+// One limit drives both admission and the model-visible instructions.
+export const maxToolCalls = 32;
+const batchPolicy = `Batch limit: ${maxToolCalls} total calls per assistant ` +
+  "response across all tools, executed sequentially. Oversized batches " +
+  "are rejected entirely before execution; split longer plans across " +
+  "responses.";
+
 type Result = Awaited<ReturnType<ToolDefinition["execute"]>>;
 const result = (value: unknown): Result => ({
   content: [{ type: "text", text: JSON.stringify(value) }],
@@ -64,7 +71,8 @@ export function createTools(controller: Controller, shelf: Bookshelf,
       update?: Parameters<ToolDefinition["execute"]>[3]) => Promise<Result>,
     host = false) => {
     tools.push({
-      name, label: name, description, parameters, executionMode: "sequential",
+      name, label: name, description: `${description} ${batchPolicy}`,
+      parameters, executionMode: "sequential",
       async execute(_id, args, signal, update) {
         signal?.throwIfAborted();
         if (!Value.Check(parameters, args)) {
