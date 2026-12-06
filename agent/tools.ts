@@ -97,16 +97,26 @@ export function createTools(controller: Controller, shelf: Bookshelf,
     controller.command(op, args, signal).then(result);
 
   if (power) {
-    add("power_on", "Start the C64 if off. No-op if already on. Success " +
-      "means the host is running, not that boot has finished. Wait briefly " +
-      "and observe; early screenshots may be black and text recognition " +
-      "may fail. On a normal BASIC boot, wait for READY. before typing.",
-      object(),
-      async (_args, signal) => result(await power.on(signal)));
+    add("power_on", "Start the C64 if off. Required: explicitly choose " +
+      "firmware: stock or jiffydos on every call; there is no default. " +
+      "Check power_status first. JiffyDOS speeds compatible disk transfers, " +
+      "not the CPU or typing. Consult the jiffydos manual for commands. " +
+      "Missing ROMs are an error, never a fallback to stock. Already on " +
+      "with the requested firmware is a no-op; a different or unknown " +
+      "firmware is an error. Save work and explicitly power off before " +
+      "changing it. Success means running, not boot complete. Wait and " +
+      "observe; early images may be black and text may fail. Wait for " +
+      "READY. before typing on a normal BASIC boot.",
+      object({ firmware: T.Union([
+        T.Literal("stock"), T.Literal("jiffydos"),
+      ], { description: "Fixed firmware profile. Check availability with " +
+        "power_status. No automatic restart or fallback." }) }),
+      async ({ firmware }, signal) => result(await power.on(firmware, signal)));
     add("power_off", "Turn off the C64 if on. Save your work first; " +
       "unsaved RAM is lost. No-op if already off.", object(),
       async (_args, signal) => result(await power.off(signal)));
-    add("power_status", "Check whether the C64 is on, off, or unknown. " +
+    add("power_status", "Check power state, active firmware (or unknown), " +
+      "and available firmware profiles. " +
       "Check before using host tools; if off, use power_on and wait for " +
       "success. If already on, preserve the current activity. Unknown " +
       "state needs inspection, not repeated start/stop attempts.",
@@ -229,7 +239,7 @@ export function createTools(controller: Controller, shelf: Bookshelf,
 
   const manual = T.Union(Object.keys(sources).map((id) => T.Literal(id)));
   const start = T.Optional(integer(1, 100000));
-  add("list_manuals", "See which Commodore books are on the shelf.", object(),
+  add("list_manuals", "See which books are on the shelf.", object(),
     async () => result(await shelf.list()));
   add("search_manual", "Find a literal phrase; get transcription line numbers.",
     object({ manual_id: manual,

@@ -67,6 +67,15 @@ test("bookshelf: literal search, ranges, bounded excerpts, no symlinks",
     await assert.rejects(shelf.read("programmers-reference"));
     assert.equal((await shelf.list())[1].available, false);
 
+    await writeFile(shelf.filename("jiffydos"),
+      "JiffyDOS User's Manual\nVersion 6.01\nFunction Key Definitions\n");
+    const jiffy = (await shelf.list()).find((book) => book.id === "jiffydos");
+    assert.equal(jiffy?.available, true);
+    assert.equal(jiffy?.source, "https://www.jiffydos.com/");
+    assert.match(jiffy!.edition, /6.01/);
+    assert.equal((await shelf.search("jiffydos", "function key"))
+      .matches[0].line, 3);
+
     // A fresh shelf must bound actual content, not just the line count.
     await writeFile(shelf.filename("users-guide"), "X".repeat(12001));
     const excerpt = await new Bookshelf(dir).read("users-guide");

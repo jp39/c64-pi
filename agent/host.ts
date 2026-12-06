@@ -6,6 +6,8 @@ import { access, lstat, mkdir, mkdtemp, open, writeFile }
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller, RemoteError } from "./controller.ts";
+import { availableFirmware, isFirmware, FirmwareSelectionError,
+  type Firmware } from "./firmware.ts";
 
 export class HostStartError extends Error {}
 export class HostPowerUncertain extends Error {}
@@ -36,7 +38,8 @@ function sameSocket(a: SocketInfo, b: SocketInfo | undefined) {
 }
 
 type Probe = { state: "off" | "unknown" } |
-  { state: "on"; socket: SocketInfo; pid?: number };
+  { state: "on"; socket: SocketInfo; pid?: number;
+    firmware: Firmware | "unknown" };
 
 async function probe(controller: Controller, signal?: AbortSignal)
   : Promise<Probe> {
@@ -50,6 +53,8 @@ async function probe(controller: Controller, signal?: AbortSignal)
       if (metadata.state && sameSocket(socket, after)) {
         const pid = metadata.host_pid;
         return { state: "on", socket,
+          firmware: isFirmware(metadata.firmware) ? metadata.firmware :
+            "unknown",
           pid: Number.isSafeInteger(pid) && pid > 0 ? pid : undefined };
       }
     }
@@ -59,10 +64,21 @@ async function probe(controller: Controller, signal?: AbortSignal)
   return { state: "unknown" };
 }
 
-export async function ensureHost(controller: Controller,
+export async function ensureHost(controller: Controller, firmware: Firmware,
   options: HostOptions = {}, requested?: AbortSignal) {
+  if (!isFirmware(firmware)) {
+    throw new FirmwareSelectionError("Choose stock or jiffydos explicitly.");
+  }
   const current = await probe(controller, requested);
-  if (current.state === "on") return { started: false };
+  if (current.state === "on") {
+    if (current.firmware !== firmware) {
+      throw new FirmwareSelectionError("C64 firmware is " +
+        `${current.firmware}, not ${firmware}. Save work and ` +
+        "explicitly power off before selecting another firmware. " +
+        "The running machine was not changed.");
+    }
+    return { started: false, firmware: current.firmware };
+  }
   if (current.state === "unknown") {
     throw new HostStartError("The socket path already exists or could not " +
       "be checked. Inspect it before starting a host.");
@@ -78,6 +94,11 @@ export async function ensureHost(controller: Controller,
     throw new HostStartError("History retention must be 1..30000 ms");
   }
   const root = options.root ?? resolve(import.meta.dirname, "..");
+  if (!(await availableFirmware(root)).includes(firmware)) {
+    throw new FirmwareSelectionError("JiffyDOS is unavailable. Have the " +
+      "operator install the licensed C64 and 1541-II ROM pair. " +
+      "No host was started; stock firmware was not substituted.");
+  }
   const binary = join(root, "zig-out/bin/c64-host");
   try { await access(binary, constants.X_OK); }
   catch {
@@ -93,7 +114,7 @@ export async function ensureHost(controller: Controller,
   const logPath = join(output, "host.log");
   const log = await open(logPath, "wx", 0o600);
   const args = ["--socket", controller.socketPath, "--disks", disks,
-    "--disk-state", working, "--output", output];
+    "--disk-state", working, "--output", output, "--firmware", firmware];
   if (options.mute) args.push("--mute");
   if (options.historyMs !== undefined) {
     args.push("--history-ms", String(options.historyMs));
@@ -140,11 +161,19 @@ export async function ensureHost(controller: Controller,
           await controller.observe(signal) : undefined;
         if (capture?.image.length && status.state === "on" &&
             sameSocket(status.socket, await socketAt(controller.socketPath))) {
+          if (status.firmware !== firmware) {
+            throw new HostPowerUncertain("The started host did not " +
+              "confirm the selected firmware. Inspect the host and build " +
+              "before another power command; no fallback is allowed.");
+          }
           ready = true;
           child.unref();
-          return { started: true, pid: child.pid, log: logPath };
+          return { started: true, pid: child.pid, log: logPath, firmware };
         }
-      } catch { /* The core may not have published its first frame yet. */ }
+      } catch (error) {
+        if (error instanceof HostPowerUncertain) throw error;
+        // The core may not have published its first frame yet.
+      }
       if (!signal.aborted) {
         await sleep(50, undefined, { signal }).catch(() => {});
       }
@@ -169,17 +198,21 @@ export async function ensureHost(controller: Controller,
   }
 }
 
-// The model sees only the power state, never paths, PIDs or startup logs.
+// Model results expose fixed firmware names, never paths, PIDs or logs.
 export class HostPower {
   constructor(private controller: Controller, private options: HostOptions) {}
 
   async status(signal?: AbortSignal) {
-    const { state } = await probe(this.controller, signal);
-    return { state };
+    const current = await probe(this.controller, signal);
+    const root = this.options.root ?? resolve(import.meta.dirname, "..");
+    return { state: current.state,
+      firmware: current.state === "on" ? current.firmware :
+        current.state === "off" ? null : "unknown",
+      available_firmware: await availableFirmware(root) };
   }
 
   async requireOn(signal?: AbortSignal) {
-    const { state } = await this.status(signal);
+    const { state } = await probe(this.controller, signal);
     if (state === "off") {
       throw new RemoteError("The C64 is powered off. Use power_on first.");
     }
@@ -188,14 +221,18 @@ export class HostPower {
     }
   }
 
-  async on(signal?: AbortSignal) {
+  async on(firmware: Firmware, signal?: AbortSignal) {
     try {
-      const { started } = await ensureHost(this.controller, this.options,
-        signal);
-      return { state: "on", changed: started };
+      const result = await ensureHost(this.controller, firmware,
+        this.options, signal);
+      return { state: "on", changed: result.started,
+        firmware: result.firmware };
     } catch (error) {
       if (error instanceof HostPowerUncertain) throw error;
       signal?.throwIfAborted();
+      if (error instanceof FirmwareSelectionError) {
+        throw new RemoteError(error.message);
+      }
       if (this.options.attach) {
         throw new RemoteError("This resident is in attach-only mode.");
       }

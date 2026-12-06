@@ -145,11 +145,15 @@ The broader premise and future episode ideas are preserved in
 
 The character gets exactly these tools:
 
-- `power_status`: live power state: `on`, `off`, or `unknown`.
-- `power_on` / `power_off`: start or cleanly stop the configured host.
-  Both take no arguments and do nothing if already in the requested state.
-  Save unsaved work before powering off. Old hosts that don't support
-  graceful power-off must be stopped by the operator.
+- `power_status`: live power state, active firmware (or unknown), and
+  available profiles. Firmware is null when off.
+- `power_on`: required `firmware: "stock" | "jiffydos"` on every call. There
+  is no resident startup default or launcher firmware option. Selection
+  reuses a matching host, but rejects a different/unknown active firmware.
+  It never restarts the machine or silently falls back to stock.
+- `power_off`: cleanly stop the configured host; no arguments and a no-op
+  when already off. Save unsaved work first. Older hosts without graceful
+  power-off must be stopped by the operator.
 - `observe`: current television text or picture, epoch, and timestamp.
   With `text:false`, optional `history_ms` (1–30000) and `frames` (1–16)
   together return chronological images sampled across recent history.
@@ -248,8 +252,10 @@ matching snippets at a time), and read up to 120 transcription lines or
 12,000 characters per call. Line numbers are not printed page numbers.
 Some diagrams, symbols, and listings are incomplete in the text editions.
 Book IDs are fixed, symlinks/device files are rejected, and text is cached
-for the session. Missing books are reported unavailable. The model cannot
-download books, choose filenames, or access other host files.
+for the session. The optional `jiffydos` manual is v6.01 extracted text;
+see [JiffyDOS setup](jiffydos.md) for ROM and shelf installation. Missing
+books are reported unavailable. The model cannot download books, choose
+filenames, or access other host files.
 
 Sources:
 

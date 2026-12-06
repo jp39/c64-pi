@@ -155,6 +155,30 @@ test("accepted command with lost history is uncertain and is never replayed",
     assert.equal(effects, 1);
   });
 
+test("firmware selection never restarts a mismatched or legacy host",
+  async (t) => {
+    let firmware: string | undefined = "jiffydos";
+    const operations: string[] = [];
+    const controller = await fixture(t, ({ id, op }) => {
+      operations.push(op);
+      return encode({ version: 1, id, ok: true, host_pid: 1234,
+        state: {}, firmware });
+    });
+    const power = new HostPower(controller, {});
+
+    await assert.rejects(power.on(undefined as any), /explicitly/);
+    assert.deepEqual(operations, []);
+    assert.deepEqual(await power.on("jiffydos"),
+      { state: "on", changed: false, firmware: "jiffydos" });
+    await assert.rejects(power.on("stock"),
+      /Save work and explicitly power off/);
+
+    firmware = undefined;
+    await assert.rejects(power.on("jiffydos"), /unknown/);
+    await assert.rejects(power.on("stock"), /unknown/);
+    assert.ok(operations.every((op) => op === "status"));
+  });
+
 test("explicit rejection is not confused with an uncertain command",
   async (t) => {
     const controller = await fixture(t, ({ id }) => encode({

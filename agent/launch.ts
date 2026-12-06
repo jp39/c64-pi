@@ -25,6 +25,10 @@ function split(argv: string[]) {
   const args: string[] = [];
   for (let i = 0; i < argv.length; i++) {
     const [name, inline] = argv[i].split(/=(.*)/s);
+    if (name === "--firmware") {
+      throw new Error("Firmware is selected explicitly by the model " +
+        "through power_on, not by the resident launcher.");
+    }
     if (fixed.has(name)) {
       throw new Error(`${name} is fixed by the C64 launcher`);
     }

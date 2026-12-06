@@ -3,16 +3,26 @@ import { constants } from "node:fs";
 import { open } from "node:fs/promises";
 import { join } from "node:path";
 
-export const archive = "https://www.zimmers.net/anonftp/pub/cbm/c64/manuals/";
+const archive = "https://www.zimmers.net/anonftp/pub/cbm/c64/manuals/";
+const transcription =
+  "Project 64 text transcription; some diagrams/symbols omitted";
 export const sources = {
   "users-guide": {
-    title: "Commodore 64 User's Guide", text: "c64-manual.txt",
-    scan: "C64_Users_Guide.pdf",
+    title: "Commodore 64 User's Guide",
+    source: archive + "c64-manual.txt",
+    scan: archive + "C64_Users_Guide.pdf", edition: transcription,
   },
   "programmers-reference": {
     title: "Commodore 64 Programmer's Reference Guide",
-    text: "c64-programmers-reference-guide.txt",
-    scan: "C64_Programmers_Reference_Guide.pdf",
+    source: archive + "c64-programmers-reference-guide.txt",
+    scan: archive + "C64_Programmers_Reference_Guide.pdf",
+    edition: transcription,
+  },
+  jiffydos: {
+    title: "JiffyDOS User's Manual",
+    // The publisher requests links to the main page, not PDF rehosting.
+    source: "https://www.jiffydos.com/", scan: "https://www.jiffydos.com/",
+    edition: "Version 6.01; local PDF text extraction, check symbols/listings",
   },
 } as const;
 const limit = 2 * 1024 ** 2;
@@ -73,9 +83,8 @@ export class Bookshelf {
       catch { /* Missing book. */ }
       return {
         id, title: book.title, available: lines !== undefined,
-        total_lines: lines, source: archive + book.text,
-        scan: archive + book.scan,
-        edition: "Project 64 text transcription; some diagrams/symbols omitted",
+        total_lines: lines, source: book.source,
+        scan: book.scan, edition: book.edition,
       };
     }));
   }

@@ -7,36 +7,46 @@ import { resolve, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller } from "../controller.ts";
 import { apiFixture, type Call } from "./fixture.ts";
+import { availableFirmware } from "../firmware.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 await mkdir(join(root, "captures"), { recursive: true });
 const output = await mkdtemp(join(root, "captures/power-"));
 const socket = join(output, "host.sock");
 const controller = new Controller(socket);
-const call = (name: string): Call => ({ name, args: {} });
+const call = (name: string, args: Record<string, unknown> = {}): Call =>
+  ({ name, args });
+const off = { state: "off", firmware: null,
+  available_firmware: await availableFirmware(root) };
+const on = { ...off, state: "on", firmware: "stock" };
 const api = await apiFixture(async (body, turn) => {
   const results = body.messages.filter((m: any) => m.role === "tool")
-    .map((m: any) => JSON.parse(typeof m.content === "string" ? m.content :
-      m.content.find((p: any) => p.type === "text").text));
+    .map((m: any) => {
+      const text = typeof m.content === "string" ? m.content :
+        m.content.find((p: any) => p.type === "text").text;
+      try { return JSON.parse(text); }
+      catch { return { error: text }; } // Pi schema errors are plain text.
+    });
   switch (turn) {
     case 1:
       await assert.rejects(lstat(socket), { code: "ENOENT" });
       return [call("power_status"), call("list_disks"), call("power_off"),
-        call("power_on"), call("power_on")];
+        call("power_on", { firmware: "stock" }),
+        call("power_on", { firmware: "stock" })];
     case 2:
       assert.deepEqual(results, [
-        { state: "off" },
+        off,
         { error: "The C64 is powered off. Use power_on first." },
         { state: "off", changed: false },
-        { state: "on", changed: true },
-        { state: "on", changed: false },
+        { state: "on", changed: true, firmware: "stock" },
+        { state: "on", changed: false, firmware: "stock" },
       ]);
       return [];
     case 3:
-      return [call("power_on"), call("power_status")];
+      return [call("power_on", { firmware: "stock" }), call("power_status")];
     case 4:
-      assert.deepEqual(results, [{ state: "on", changed: false },
-        { state: "on" }]);
+      assert.deepEqual(results, [
+        { state: "on", changed: false, firmware: "stock" }, on]);
       return [];
     case 5:
       return [call("power_off"), call("power_off"), call("power_status"),
@@ -45,17 +55,37 @@ const api = await apiFixture(async (body, turn) => {
       assert.deepEqual(results, [
         { state: "off", changed: true },
         { state: "off", changed: false },
-        { state: "off" },
+        off,
         { error: "The C64 is powered off. Use power_on first." },
       ]);
       await assert.rejects(lstat(socket), { code: "ENOENT" });
-      return [call("power_on"), call("power_status"), call("power_off")];
+      return [call("power_on", { firmware: "stock" }), call("power_status"),
+        call("power_off")];
     case 7:
       assert.deepEqual(results.slice(-3), [
-        { state: "on", changed: true },
-        { state: "on" },
+        { state: "on", changed: true, firmware: "stock" },
+        on,
         { state: "off", changed: true },
       ]);
+      return [];
+    case 8:
+      return [call("power_on", { firmware: "jiffydos" }),
+        call("power_on", { firmware: "stock" }), call("power_on"),
+        call("power_status")];
+    case 9:
+      assert.deepEqual(results[0],
+        { state: "on", changed: true, firmware: "jiffydos" });
+      assert.match(results[1].error, /Save work and explicitly power off/);
+      assert.match(results[2].error, /firmware/);
+      assert.deepEqual(results[3], { ...on, firmware: "jiffydos" });
+      return [call("wait", { milliseconds: 3000 }),
+        call("observe", { text: true })];
+    case 10:
+      assert.ok(results.at(-1).rows.some((row: string) =>
+        row.includes("JIFFYDOS V6.01")));
+      return [call("power_off")];
+    case 11:
+      assert.deepEqual(results.at(-1), { state: "off", changed: true });
       return [];
     default:
       assert.fail("Unexpected inference request");
@@ -110,6 +140,13 @@ try {
   assert.match(await run("stop"), /C64 power: on\./);
   assert.equal(api.requests.length, 7);
   await assert.rejects(lstat(socket), { code: "ENOENT" });
+
+  // Licensed ROMs are optional; stock acceptance never requires them.
+  if (off.available_firmware.includes("jiffydos")) {
+    await run("jiffydos");
+    assert.equal(api.requests.length, 11);
+    await assert.rejects(lstat(socket), { code: "ENOENT" });
+  }
 } finally {
   // Clean up this disposable host if a scripted assertion stopped the run.
   try {

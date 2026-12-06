@@ -87,6 +87,9 @@ test("stock Pi sends only the character and fixed tools, without booting",
       assert.equal(systems[0].content, prompt);
       assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
         toolNames);
+      const powerOn = body.tools.find((tool: any) =>
+        tool.function.name === "power_on").function;
+      assert.deepEqual(powerOn.parameters.required, ["firmware"]);
       const serialized = JSON.stringify(body);
       for (const privateText of [root, directory, "fixture-secret",
         "inherited-private-key", "inherited-private-context"]) {
@@ -94,5 +97,9 @@ test("stock Pi sends only the character and fixed tools, without booting",
       }
     }
     const result = api.requests[1].messages.find((m: any) => m.role === "tool");
-    assert.deepEqual(JSON.parse(result.content), { state: "off" });
+    const status = JSON.parse(result.content);
+    assert.equal(status.state, "off");
+    assert.equal(status.firmware, null);
+    assert.equal(Object.hasOwn(status, "default_firmware"), false);
+    assert.ok(status.available_firmware.includes("stock"));
   });

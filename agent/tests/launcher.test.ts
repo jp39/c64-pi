@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Controller } from "../controller.ts";
 import { ensureHost, HostPower } from "../host.ts";
 import { png } from "./fixture.ts";
+import { availableFirmware } from "../firmware.ts";
 
 async function directory(t: any) {
   const root = await mkdtemp(join(tmpdir(), "c64-launch-"));
@@ -20,10 +21,35 @@ test("attach-only and missing build never start a process", async (t) => {
   const root = await directory(t);
   const controller = new Controller(join(root, "host.sock"));
 
-  await assert.rejects(ensureHost(controller, { attach: true }),
+  await assert.rejects(ensureHost(controller, "stock", { attach: true }),
     /omit --attach/);
-  await assert.rejects(ensureHost(controller, { root }), /Build the C64 host/);
+  await assert.rejects(ensureHost(controller, "stock", { root }),
+    /Build the C64 host/);
 });
+
+test("JiffyDOS requires a complete regular ROM pair without fallback",
+  async (t) => {
+    const root = await directory(t);
+    const power = new HostPower(new Controller(join(root, "host.sock")),
+      { root });
+    assert.deepEqual(await availableFirmware(root), ["stock"]);
+    await assert.rejects(power.on("jiffydos"), /unavailable/);
+
+    const roms = join(root, "state/system/vice");
+    await mkdir(roms, { recursive: true });
+    await writeFile(join(roms, "JiffyDOS_C64.bin"), Buffer.alloc(8192));
+    assert.deepEqual(await availableFirmware(root), ["stock"]);
+    await writeFile(join(roms, "JiffyDOS_1541-II.bin"), Buffer.alloc(16384));
+    assert.deepEqual(await availableFirmware(root), ["stock", "jiffydos"]);
+
+    await writeFile(join(roms, "JiffyDOS_C64.bin"), Buffer.alloc(1));
+    assert.deepEqual(await availableFirmware(root), ["stock"]);
+    await rm(join(roms, "JiffyDOS_C64.bin"));
+    await writeFile(join(roms, "other.bin"), Buffer.alloc(8192));
+    await symlink(join(roms, "other.bin"), join(roms, "JiffyDOS_C64.bin"));
+    assert.deepEqual(await availableFirmware(root), ["stock"]);
+    await assert.rejects(power.on("jiffydos"), /unavailable/);
+  });
 
 test("occupied socket paths and symlinks are never removed", async (t) => {
   const root = await directory(t);
@@ -34,8 +60,11 @@ test("occupied socket paths and symlinks are never removed", async (t) => {
 
   const controller = new Controller(path);
   const power = new HostPower(controller, { root });
-  await assert.rejects(ensureHost(controller, { root }), /already exists/);
-  assert.deepEqual(await power.status(), { state: "unknown" });
+  await assert.rejects(ensureHost(controller, "stock", { root }),
+    /already exists/);
+  assert.deepEqual(await power.status(), { state: "unknown",
+    firmware: "unknown",
+    available_firmware: ["stock"] });
   await assert.rejects(power.off(), /No shutdown requested/);
   assert.equal(await readFile(target, "utf8"), "precious");
 });
@@ -59,6 +88,7 @@ const server = createServer(socket => {
     const videoReady = request.op === 'observe' && ++observations > 1;
     const bytes = videoReady ? image : Buffer.alloc(0);
     const metadata = { version: 1, id: request.id, ok: true,
+      firmware: args[args.indexOf('--firmware') + 1],
       host_pid: process.pid, state: { pid: process.pid, observations,
         token: !!(process.env.C64_TEST_API_TOKEN || process.env.C64_COMPATIBLE),
       },
@@ -79,7 +109,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
     const controller = new Controller(join(root, "state/host.sock"));
     const options = { root, disks: join(root, "originals"),
       diskState: join(root, "working") };
-    const first = await ensureHost(controller, options);
+    const first = await ensureHost(controller, "stock", options);
     assert.equal(first.started, true);
     assert.ok(first.pid);
     t.after(async () => {
@@ -97,9 +127,10 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       "A listening socket without video must not finish startup");
     assert.equal(status.token, false);
     assert.deepEqual((await controller.observe()).image, png);
-    assert.deepEqual(await ensureHost(controller, options), { started: false });
-    assert.deepEqual(await ensureHost(controller, { attach: true }),
-      { started: false });
+    assert.deepEqual(await ensureHost(controller, "stock", options),
+      { started: false, firmware: "stock" });
+    assert.deepEqual(await ensureHost(controller, "stock", { attach: true }),
+      { started: false, firmware: "stock" });
     assert.equal((await controller.status()).pid, first.pid);
   });
 
@@ -109,7 +140,7 @@ test("failed native launch reports its log, not a login error", async (t) => {
     { mode: 0o700 });
   const controller = new Controller(join(root, "host.sock"));
 
-  await assert.rejects(ensureHost(controller, {
+  await assert.rejects(ensureHost(controller, "stock", {
     root, disks: join(root, "originals"), diskState: join(root, "working"),
   }), /C64 host exited during startup.*host\.log/);
 });
