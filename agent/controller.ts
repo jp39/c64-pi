@@ -18,6 +18,23 @@ export interface Capture {
   audio: Buffer;
 }
 
+function validTextRow(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  const cells = Array.from(value);
+  if (cells.length !== 40) return false;
+  return cells.every((cell) => {
+    const code = cell.codePointAt(0)!;
+    // Printable ASCII and the symbol blocks emitted by the native mapper.
+    // Exclude controls, surrogates, combining marks, and private-use text.
+    return (code >= 0x20 && code <= 0x7e) ||
+      [0x00a3, 0x03c0, 0x2190, 0x2191, 0x2713].includes(code) ||
+      (code >= 0x2500 && code <= 0x259f) ||
+      (code >= 0x25cb && code <= 0x25ff) ||
+      (code >= 0x2660 && code <= 0x2666) ||
+      (code >= 0x1fb00 && code <= 0x1fbff);
+  });
+}
+
 export class Controller {
   private id = 0;
   constructor(readonly socketPath: string) {}
@@ -77,8 +94,8 @@ export class Controller {
             op === "observe" && args.history_ms !== undefined ?
               "frame history" : undefined;
           if (feature && metadata.version === 1 &&
-              metadata.id === null && metadata.ok === false &&
-              metadata.error === "InvalidRequest" &&
+              metadata.ok === false &&
+              metadata.id === null && metadata.error === "InvalidRequest" &&
               metadata.image == null && metadata.audio == null &&
               bytes.length === length + 4) {
             throw new RemoteError("The running C64 host does not support " +
@@ -178,20 +195,22 @@ export class Controller {
     const { metadata, image, audio } = await this.request(
       "screen_text", {}, signal);
     const text = metadata.screen_text;
+    if (text && text.encoding !== "unicode") {
+      throw new RemoteError("The running C64 host does not support " +
+        "Unicode screen text. Save your work, then restart with a new build.");
+    }
     if (image.length || audio.length || !text ||
         !Array.isArray(text.rows) || text.rows.length !== 25 ||
-        !text.rows.every((row: unknown) => typeof row === "string" &&
-          row.length === 40 && /^[\x20-\x7e]+$/.test(row))) {
+        !text.rows.every(validTextRow)) {
       throw new Error("Invalid host text grid");
     }
-    const unknown = text.rows.join("").split("~").length - 1;
-    const counters = [unknown, text.captured_ns, text.sequence,
+    const counters = [text.captured_ns, text.sequence,
       metadata.snapshot_ns, metadata.epoch];
-    if (unknown !== text.unknown_cells || counters.some((counter) =>
+    if (counters.some((counter) =>
       !Number.isSafeInteger(counter) || counter < 0)) {
       throw new Error("Invalid host text metadata");
     }
-    return { rows: text.rows as string[], unknown_cells: unknown,
+    return { rows: text.rows as string[],
       captured_ns: text.captured_ns, sequence: text.sequence,
       snapshot_ns: metadata.snapshot_ns, epoch: metadata.epoch };
   }

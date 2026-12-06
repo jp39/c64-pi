@@ -76,6 +76,21 @@ test("bookshelf: literal search, ranges, bounded excerpts, no symlinks",
     assert.equal((await shelf.search("jiffydos", "function key"))
       .matches[0].line, 3);
 
+    const tmpText = "Native C64 editor\n" +
+      "[LEFT ARROW] then 3: assemble\n" +
+      "TMPx syntax is a superset; read portability limits\n";
+    await writeFile(shelf.filename("turbo-macro-pro"), tmpText);
+    const tmp = (await shelf.list()).find((book) =>
+      book.id === "turbo-macro-pro");
+    assert.equal(tmp?.available, true);
+    assert.equal(tmp?.source,
+      "https://turbo.style64.org/docs/table-of-contents");
+    assert.match(tmp!.edition, /TMPx syntax superset/);
+    assert.equal((await shelf.search("turbo-macro-pro", "[left arrow]"))
+      .matches[0].line, 2);
+    assert.equal((await shelf.read("turbo-macro-pro", 1, 3)).text,
+      tmpText.trimEnd());
+
     // A fresh shelf must bound actual content, not just the line count.
     await writeFile(shelf.filename("users-guide"), "X".repeat(12001));
     const excerpt = await new Bookshelf(dir).read("users-guide");
@@ -104,7 +119,8 @@ test("observation requires an explicit text boolean", async (t) => {
     if (op === "observe") return image(op);
     assert.equal(op, "screen_text");
     return { metadata: { epoch: 0, snapshot_ns: 2,
-      screen_text: { rows, unknown_cells: 0, captured_ns: 1, sequence: 1 } },
+      screen_text: { rows, encoding: "unicode",
+          captured_ns: 1, sequence: 1 } },
     image: Buffer.alloc(0), audio: Buffer.alloc(0) };
   });
   const tools = createTools(controller, new Bookshelf(await temporary(t)),

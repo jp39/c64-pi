@@ -124,7 +124,19 @@ export function createTools(controller: Controller, shelf: Bookshelf,
   }
 
   const readers = screenReaders(controller);
-  add("observe", "Look at the television. Use multiple frames when " +
+  add("observe", 'Look at the television. Use {"text":true} to read ' +
+    "text: BASIC, disk directories, source editors, and assembler " +
+    "messages. Do not request screenshots merely to read text. When " +
+    "entering a text interface, try text mode first; keep using it while " +
+    "the needed content is readable. Text comes from screen pixels, not " +
+    "memory; colors and cursor appearance are omitted. Rows contain " +
+    "40 cells each, including recognized Unicode graphic symbols. " +
+    "These symbols are observations, not necessarily typeable input. Use " +
+    '{"text":false} only when recognition fails, unreadable cells affect ' +
+    "the task, or you need visual information such as graphics, colors, " +
+    "cursor appearance, or motion. Decorative graphics do not require " +
+    "screenshots when the needed text is readable. Use multiple image " +
+    "frames when " +
     "movement or timing matters: playing games, identifying moving " +
     "characters, determining direction or speed, studying jumps or enemy " +
     "patterns, and checking the effects of controls. A single image cannot " +
@@ -136,9 +148,8 @@ export function createTools(controller: Controller, shelf: Bookshelf,
     "forward. To study a control's effect, observe soon afterward and " +
     "choose a window covering the action. The C64 keeps running during " +
     "inference; actions older than retained history cannot be recovered. " +
-    'Required: pass {"text":true} for BASIC or stock-font text, or ' +
-    '{"text":false} for image(s). Never pass {}. Tildes mark unreadable ' +
-    "text cells; choose images if text fails or graphics are present. " +
+    'Required: pass {"text":true} for a text grid or {"text":false} ' +
+    "for image(s). Never pass {}. Tildes mark unreadable text cells. " +
     "Multi-frame requests require text:false, history_ms (1-30000), and " +
     "frames (1-16) together. Images are chronological, sampled across " +
     "available history; one frame selects the latest. Default retention " +
@@ -147,7 +158,10 @@ export function createTools(controller: Controller, shelf: Bookshelf,
     "timestamps reported. Partial history is explicit after startup/reset " +
     "or storage limits.",
     object({ text: T.Boolean({
-      description: "Required. true = text grid; false = screenshot(s).",
+      description: "Required. Use true to read text, including source " +
+        "editors and assembler messages. Use false only for failed " +
+        "recognition, important unreadable cells, or needed visual " +
+        "details/motion. Do not use screenshots merely to read text.",
     }), history_ms: T.Optional(T.Integer({ minimum: 1, maximum: 30000,
       description: "Look back this many milliseconds for motion. Requires " +
         "text:false and frames. Try 2000 for gameplay or 200 for rapid " +

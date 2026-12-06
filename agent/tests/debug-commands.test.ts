@@ -25,7 +25,8 @@ function fixture() {
       case "list_disks": return { metadata: { disks: [{ label: "Scratch" }] },
         image: Buffer.alloc(0), audio: Buffer.alloc(0) };
       case "screen_text": return { metadata: { epoch: 0, snapshot_ns: 2,
-        screen_text: { rows, unknown_cells: 0, captured_ns: 1, sequence: 1 } },
+        screen_text: { rows, encoding: "unicode",
+          captured_ns: 1, sequence: 1 } },
         image: Buffer.alloc(0), audio: Buffer.alloc(0) };
       case "observe": return { metadata: { image: { byte_length: png.length } },
         image: png, audio: Buffer.alloc(0) };

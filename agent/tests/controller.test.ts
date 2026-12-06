@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Controller, CommandUncertain, RemoteError } from "../controller.ts";
 import { png } from "./fixture.ts";
-import { HostPower, HostPowerUncertain } from "../host.ts";
+import { HostPower, HostPowerUncertain, prepareHost } from "../host.ts";
 
 function encode(metadata: any, image = Buffer.alloc(0)) {
   const json = Buffer.from(JSON.stringify(metadata));
@@ -80,20 +80,21 @@ test("screen text preserves fixed-width rows and rejects malformed grids",
   async (t) => {
     const blank = " ".repeat(40);
     const rows = ["READY.~".padEnd(40), ...Array<string>(24).fill(blank)];
-    const grid = { rows, unknown_cells: 1, captured_ns: 7, sequence: 2 };
+    const grid = { rows, encoding: "unicode",
+      captured_ns: 7, sequence: 2 };
     let calls = 0;
     const controller = await fixture(t, ({ id, op }) => {
       assert.equal(op, "screen_text");
       calls++;
       const screen_text = calls === 1 ? grid : calls === 2 ?
         { ...grid, rows: [rows[0] + "\n", ...rows.slice(1)] } :
-        { ...grid, unknown_cells: 0 };
+        { ...grid, captured_ns: -1 };
       return encode({ version: 1, id, ok: true, snapshot_ns: 8, epoch: 0,
         screen_text });
     });
 
     assert.deepEqual(await controller.screenText(),
-      { ...grid, snapshot_ns: 8, epoch: 0 });
+      { rows, captured_ns: 7, sequence: 2, snapshot_ns: 8, epoch: 0 });
     await assert.rejects(controller.screenText(), /Invalid host text grid/);
     await assert.rejects(controller.screenText(), /Invalid host text metadata/);
   });
@@ -108,6 +109,41 @@ test("legacy screen text rejection explains how to upgrade the live host",
       name: "Error", message: /does not support screen text.*restart/,
     });
     await assert.rejects(controller.observe(), /Mismatched host response/);
+  });
+
+test("Unicode text counts cells, rejects unsafe scalars, and never retries",
+  async (t) => {
+    const blank = " ".repeat(40);
+    const first = "\u00a3\u2191\u2190\u2665\u250c\u{1fb72}" + " ".repeat(34);
+    const rows = [first, ...Array<string>(24).fill(blank)];
+    const malformed = [
+      first + " ", "\u0301" + " ".repeat(39),
+      "\u202e" + " ".repeat(39), "\ud800" + " ".repeat(39),
+      "\uee1f" + " ".repeat(39), "\u001b" + " ".repeat(39),
+    ];
+    let calls = 0;
+    const controller = await fixture(t, ({ id, op, ...args }) => {
+      assert.equal(op, "screen_text");
+      assert.deepEqual(args, { version: 1 });
+      const row = calls === 0 ? first : malformed[calls - 1];
+      calls++;
+      if (row === undefined) return encode({ version: 1, id, ok: true,
+        snapshot_ns: 8, epoch: 0, screen_text: { rows,
+          captured_ns: 7, sequence: 2 } });
+      return encode({ version: 1, id, ok: true, snapshot_ns: 8, epoch: 0,
+        screen_text: { rows: [row, ...rows.slice(1)], encoding: "unicode",
+          captured_ns: 7, sequence: 2 } });
+    });
+
+    assert.equal(Array.from(first).length, 40);
+    assert.equal(first.length, 41);
+    assert.deepEqual((await controller.screenText()).rows, rows);
+    for (let i = 0; i < malformed.length; i++) {
+      await assert.rejects(controller.screenText(), /Invalid host text grid/);
+    }
+    await assert.rejects(controller.screenText(),
+      /does not support Unicode screen text.*restart/);
+    assert.equal(calls, malformed.length + 2);
   });
 
 test("malformed media and mismatched responses fail closed", async (t) => {
@@ -172,10 +208,14 @@ test("firmware selection never restarts a mismatched or legacy host",
       { state: "on", changed: false, firmware: "jiffydos" });
     await assert.rejects(power.on("stock"),
       /Save work and explicitly power off/);
+    assert.deepEqual(await prepareHost(controller, {}, "stock"),
+      { started: false, firmware: "jiffydos" });
 
     firmware = undefined;
     await assert.rejects(power.on("jiffydos"), /unknown/);
     await assert.rejects(power.on("stock"), /unknown/);
+    assert.deepEqual(await prepareHost(controller, {}, "jiffydos"),
+      { started: false, firmware: "unknown" });
     assert.ok(operations.every((op) => op === "status"));
   });
 

@@ -18,6 +18,13 @@ export const sources = {
     scan: archive + "C64_Programmers_Reference_Guide.pdf",
     edition: transcription,
   },
+  "turbo-macro-pro": {
+    title: "Turbo Macro Pro: C64 Editor and Assembler",
+    source: "https://turbo.style64.org/docs/table-of-contents",
+    scan: "https://turbo.style64.org/docs/turbo-macro-pro-editor",
+    edition: "STYLE web docs; C64 editor and TMPx syntax superset; " +
+      "read portability limits; key symbols normalized",
+  },
   jiffydos: {
     title: "JiffyDOS User's Manual",
     // The publisher requests links to the main page, not PDF rehosting.
