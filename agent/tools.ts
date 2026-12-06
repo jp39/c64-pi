@@ -114,27 +114,39 @@ export function createTools(controller: Controller, shelf: Bookshelf,
   }
 
   const readers = screenReaders(controller);
-  add("observe", 'Look at the television. Required: pass {"text":true} ' +
-    'for a text grid or {"text":false} for a screenshot. Never pass {}. ' +
-    "Use the text grid for BASIC or stock-font text screens. Tildes mark " +
-    "unreadable cells. Choose a screenshot if text fails, " +
-    "is unclear, or graphics are present. For recent motion, pass " +
-    "text:false with history_ms (1–30000) and frames (1–16). Images are " +
-    "spaced across available recent history, oldest first; default host " +
-    "retention is 10000 ms. Native consecutive frames are about 20 ms " +
-    "apart (~50 fps PAL). History sampling has no fixed default interval: " +
-    "spacing is approximately available window / (frames - 1), with " +
-    "actual capture timestamps reported. If a cursor seems absent or its " +
-    "position is unclear, use multi-frame observation: blinking or " +
-    "fast-spinning cursors (such as PET-Draw's) can disappear in a single " +
-    "screenshot. " +
-    'Start with {"text":false,"history_ms":200,"frames":10} to inspect ' +
-    "closely spaced animation phases; widen the window if needed. Partial " +
-    "history is reported after startup/reset or storage limits.",
+  add("observe", "Look at the television. Use multiple frames when " +
+    "movement or timing matters: playing games, identifying moving " +
+    "characters, determining direction or speed, studying jumps or enemy " +
+    "patterns, and checking the effects of controls. A single image cannot " +
+    "establish movement direction; use it for appearance or static screens. " +
+    'For gameplay motion, start with {"text":false,"history_ms":2000,' +
+    '"frames":8}. For rapid animation or blinking/fast-spinning cursors ' +
+    '(such as PET-Draw\'s), try {"text":false,"history_ms":200,"frames":10}; ' +
+    "widen the window if needed. History looks backward from now, not " +
+    "forward. To study a control's effect, observe soon afterward and " +
+    "choose a window covering the action. The C64 keeps running during " +
+    "inference; actions older than retained history cannot be recovered. " +
+    'Required: pass {"text":true} for BASIC or stock-font text, or ' +
+    '{"text":false} for image(s). Never pass {}. Tildes mark unreadable ' +
+    "text cells; choose images if text fails or graphics are present. " +
+    "Multi-frame requests require text:false, history_ms (1-30000), and " +
+    "frames (1-16) together. Images are chronological, sampled across " +
+    "available history; one frame selects the latest. Default retention " +
+    "is 10000 ms. Native frames are about 20 ms apart (~50 fps PAL); " +
+    "returned spacing depends on the window and count, with actual " +
+    "timestamps reported. Partial history is explicit after startup/reset " +
+    "or storage limits.",
     object({ text: T.Boolean({
       description: "Required. true = text grid; false = screenshot(s).",
-    }), history_ms: T.Optional(integer(1, 30000)),
-    frames: T.Optional(integer(1, 16)) }),
+    }), history_ms: T.Optional(T.Integer({ minimum: 1, maximum: 30000,
+      description: "Look back this many milliseconds for motion. Requires " +
+        "text:false and frames. Try 2000 for gameplay or 200 for rapid " +
+        "animation. Actual coverage depends on retained history.",
+    })), frames: T.Optional(T.Integer({ minimum: 1, maximum: 16,
+      description: "Number of chronological images to sample across " +
+        "history_ms. Requires text:false and history_ms. Try 8 for " +
+        "gameplay or 10 for rapid animation; 1 selects the latest frame.",
+    })) }),
     ({ text, history_ms, frames }, signal) => {
       if ((history_ms === undefined) !== (frames === undefined) ||
           (text && history_ms !== undefined)) {
