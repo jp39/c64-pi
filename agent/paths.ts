@@ -3,14 +3,13 @@ import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 
 export function hostPaths(env: NodeJS.ProcessEnv = process.env,
-  home = homedir()) {
+  home = homedir(), root = join(import.meta.dirname, "..")) {
   const base = (name: string, fallback: string) => {
     const value = env[name];
     return value && isAbsolute(value) ? value : join(home, fallback);
   };
   const state = join(base("XDG_STATE_HOME", ".local/state"), "c64-resident");
-  const data = join(base("XDG_DATA_HOME", ".local/share"), "c64-resident");
-  return { state, data, socket: join(state, "host.sock"),
+  return { state, socket: join(state, "host.sock"),
     logs: join(state, "hosts"), saves: join(state, "saves"),
-    system: join(data, "system") };
+    storage: join(state, "disks"), system: join(root, "assets/system") };
 }

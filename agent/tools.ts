@@ -44,7 +44,17 @@ export function screenReaders(controller: Controller) {
     },
     async listDisks(signal?: AbortSignal): Promise<Result> {
       const capture = await controller.request("list_disks", {}, signal);
-      return result(capture.metadata.disks);
+      const disks = capture.metadata.disks;
+      if (!Array.isArray(disks)) throw new Error("Invalid host disk box");
+      // Project older hosts too: physical protection and allocation are
+      // host details, not extra information on the box label.
+      return result(disks.map((disk) => {
+        if (!disk || typeof disk.id !== "string" ||
+            (disk.label !== null && typeof disk.label !== "string")) {
+          throw new Error("Invalid host disk box");
+        }
+        return { id: disk.id, label: disk.label };
+      }));
     },
     async status(signal?: AbortSignal): Promise<Result> {
       return result(await controller.status(signal));
@@ -236,12 +246,28 @@ export function createTools(controller: Controller, shelf: Bookshelf,
         ...(buttons.length ? { duration_ms: duration_ms ?? 1000 } : {}),
       }, signal);
     }, true);
-  add("list_disks", "Read disk-box labels, IDs, and readonly policy, NOT " +
-    "files inside disks. Software is protected; storage disks keep saves.",
+  add("list_disks", "Look through the disk box. A label is the writing " +
+    "physically on a disk's front sticker, not its C64 directory name " +
+    "or a filename. null means a blank sticker, not an empty disk. " +
+    "Use IDs to identify disks, not list position. This does not read " +
+    "files inside disks; inspect contents through the C64.",
     object(), (_args, signal) => readers.listDisks(signal), true);
+  add("label_disk", "Write or change the text physically on a storage " +
+    "disk's front sticker. This label is not the C64 directory name or " +
+    "a filename. Pass disk_id and label (0-64 printable ASCII characters); " +
+    "an empty string erases the sticker text. The writing persists across " +
+    "sessions without changing the disk ID, on-disk name, contents, " +
+    "current insertion, or held input. Software stickers cannot be changed.",
+    object({ disk_id: T.String({ pattern: "^[0-9a-f]{64}$" }),
+      label: T.String({ maxLength: 64, pattern: "^[\\x20-\\x7e]*$",
+        description: "Text written physically on the disk's front sticker, " +
+          "not its C64 directory name or a filename. Empty erases the text.",
+      }) }),
+    (args, signal) => control("label_disk", args, signal), true);
   add("insert_disk", "Insert a disk from the disk box. Software is always " +
     "write-protected, even with readonly:false. Storage disks are writable " +
-    "unless readonly:true; saves persist across sessions.",
+    "unless readonly:true; saves persist across sessions. A storage disk " +
+    "starts blank when first inserted; existing saves are never replaced.",
     object({ disk_id: T.String({ pattern: "^[0-9a-f]{64}$" }),
       readonly: T.Optional(T.Boolean()) }),
     (args, signal) => control("insert_disk", args, signal), true);

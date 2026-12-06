@@ -46,9 +46,13 @@ const api = await apiFixture(async (body, turn) => {
         call("power_on", { firmware: "stock" }),
         call("power_on", { firmware: "stock" })];
     case 2:
+      assert.equal(results[1].length, 6);
+      assert.ok(results[1].every((disk: any) =>
+        Object.keys(disk).sort().join(",") === "id,label" &&
+        disk.label === null));
       assert.deepEqual(results, [
         on,
-        [],
+        results[1],
         { state: "on", changed: false, firmware: "stock" },
         { state: "on", changed: false, firmware: "stock" },
       ]);

@@ -165,10 +165,20 @@ test("tools reject additional properties and out-of-range controls",
       ["type", { text: "A", filename: "/etc/passwd" }],
       ["joystick", { port: 3, buttons: [] }],
       ["read_manual", { manual_id: "../../private" }],
+      ["label_disk", { disk_id: "a".repeat(64), label: "A".repeat(65) }],
+      ["label_disk", { disk_id: "a".repeat(64), label: "bad\nlabel" }],
+      ["label_disk", { disk_id: "../../private", label: "Notes" }],
     ] as const) {
       const output = await byName.get(name)!.execute("id", args, undefined,
         undefined, {} as any);
       assert.ok(JSON.stringify(output).includes("error"));
     }
     assert.deepEqual(controller.actions, []);
+
+    for (const label of ["My projects", ""]) {
+      await byName.get("label_disk")!.execute("label", {
+        disk_id: "a".repeat(64), label,
+      }, undefined, undefined, {} as any);
+    }
+    assert.deepEqual(controller.actions, ["label_disk", "label_disk"]);
   });

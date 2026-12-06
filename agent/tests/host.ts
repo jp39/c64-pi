@@ -19,8 +19,11 @@ await mkdir(collection);
 await mkdir(manuals);
 await writeFile(join(manuals, "users-guide.txt"),
   "Fixture book.\nA fixture mentions SAVE.\n");
-await mkdir(join(collection, "storage"));
-const source = join(collection, "storage/work.d64");
+const storage = join(output, "storage");
+await mkdir(storage);
+const storageId =
+  "dc56061c52ac3f38d99d57938641d8b0e145166442e94cf9982081920a8b67ec";
+const source = join(storage, `${storageId}.d64`);
 execFileSync("c1541", ["-format", "PI,01", "d64", source], { stdio: "ignore" });
 const hash = (bytes: Buffer) =>
   createHash("sha256").update(bytes).digest("hex");
@@ -117,6 +120,7 @@ const env = { ...process.env, SDL_VIDEODRIVER: "dummy",
   SDL_AUDIODRIVER: "dummy", C64_FIXTURE_TOKEN: "fixture-secret" };
 const host = spawn(join(root, "zig-out/bin/c64-host"), [
   "--socket", socket, "--disks", collection,
+  "--storage-disks", storage,
   "--mute", "--seconds", "100",
   "--save-dir", join(output, "saves"),
   "--system-dir", join(output, "system"),

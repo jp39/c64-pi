@@ -27,7 +27,7 @@ dual-machine, or DTV/PTV features are present on a plain C64.
 Install the curated UTF-8 text at:
 
 ```text
-bookshelf/turbo-macro-pro.txt
+assets/bookshelf/turbo-macro-pro.txt
 ```
 
 With `--manual-dir DIR`, use `DIR/turbo-macro-pro.txt`. The shelf reads only

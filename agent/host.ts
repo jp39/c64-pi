@@ -16,6 +16,7 @@ export class HostPowerUncertain extends Error {}
 export interface HostOptions {
   attach?: boolean;
   disks?: string;
+  storageDisks?: string;
   mute?: boolean;
   root?: string;
   textCharset?: string;
@@ -110,7 +111,8 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
     throw new HostStartError("Build the C64 host first: " +
       "./scripts/zig build -Doptimize=ReleaseSafe");
   }
-  const disks = resolve(options.disks ?? "disks");
+  const disks = resolve(options.disks ?? join(root, "assets/disks/software"));
+  const storage = options.storageDisks ?? join(state, "disks");
   await mkdir(disks, { recursive: true });
   await mkdir(dirname(controller.socketPath), { recursive: true, mode: 0o700 });
   const logs = join(state, "hosts");
@@ -119,6 +121,7 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
   const logPath = join(output, "host.log");
   const log = await open(logPath, "wx", 0o600);
   const args = ["--socket", controller.socketPath, "--disks", disks,
+    "--storage-disks", storage,
     "--output", output, "--firmware", firmware,
     "--system-dir", system, "--save-dir", join(state, "saves")];
   if (options.mute) args.push("--mute");

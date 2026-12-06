@@ -221,9 +221,16 @@ test("firmware selection never restarts a mismatched or legacy host",
 
 test("explicit rejection is not confused with an uncertain command",
   async (t) => {
-    const controller = await fixture(t, ({ id }) => encode({
-      version: 1, id, ok: false, error: "UnknownDisk",
-    }));
+    const controller = await fixture(t, ({ id, op }) => {
+      if (op === "insert_disk") return encode({
+        version: 1, id, ok: false, error: "UnknownDisk",
+      });
+      return encode({ version: 1, id, ok: true, command: {
+        status: op === "label_disk" ? "accepted" : "failed",
+        error: "LabelPersistenceUncertain",
+      } });
+    });
 
     await assert.rejects(controller.command("insert_disk"), RemoteError);
+    await assert.rejects(controller.command("label_disk"), CommandUncertain);
   });

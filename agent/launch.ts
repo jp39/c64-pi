@@ -16,7 +16,7 @@ const root = resolve(import.meta.dirname, "..");
 const fixed = new Set(["--session-dir", "--extension", "-e", "--tools", "-t",
   "--exclude-tools", "-xt", "--skill", "--prompt-template", "--theme",
   "--append-system-prompt", "--approve", "-a", "--interactive"]);
-const values = new Set(["--agent-dir", "--socket", "--disks",
+const values = new Set(["--agent-dir", "--socket", "--disks", "--storage-disks",
   "--manual-dir", "--system-prompt", "--task", "--seconds", "--max-turns",
   "--base-url", "--api", "--token-env", "--text-charset", "--history-ms",
   "--firmware", "--host-state-dir", "--system-dir"]);
@@ -30,7 +30,7 @@ function split(argv: string[]) {
     const [name, inline] = argv[i].split(/=(.*)/s);
     if (name === "--disk-state") {
       throw new Error("--disk-state was removed. Migrate saved working " +
-        "images into disks/storage before using direct disks.");
+        "images into the host storage directory before using direct disks.");
     }
     if (fixed.has(name)) {
       throw new Error(`${name} is fixed by the C64 launcher`);
@@ -51,7 +51,7 @@ function resumePrefix(options: Map<string, string>) {
   const args = ["./scripts/c64-pi"];
   // Reopen the same profile and machine. Do not replay a task or include
   // endpoint/auth options in terminal output.
-  for (const flag of ["--agent-dir", "--socket", "--disks",
+  for (const flag of ["--agent-dir", "--socket", "--disks", "--storage-disks",
     "--manual-dir", "--system-prompt", "--text-charset",
     "--host-state-dir", "--system-dir"]) {
     const value = options.get(flag);
@@ -109,7 +109,7 @@ async function launch(argv: string[]) {
   const socket = resolve(options.get("--socket") ??
     join(stateDir, "host.sock"));
   const manuals = resolve(options.get("--manual-dir") ??
-    join(root, "bookshelf"));
+    join(root, "assets/bookshelf"));
   const controller = new Controller(socket);
   const historyMs = options.has("--history-ms") ?
     Number(options.get("--history-ms")) : 10000;
@@ -121,7 +121,10 @@ async function launch(argv: string[]) {
     attach: options.has("--attach"), mute: options.has("--mute"),
     textCharset: options.has("--text-charset") ?
       resolve(options.get("--text-charset")!) : undefined,
-    disks: resolve(options.get("--disks") ?? join(root, "disks")),
+    disks: resolve(options.get("--disks") ??
+      join(root, "assets/disks/software")),
+    storageDisks: resolve(options.get("--storage-disks") ??
+      join(stateDir, "disks")),
   };
   const power = new HostPower(controller, hostOptions);
   const shelf = new Bookshelf(manuals);

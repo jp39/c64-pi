@@ -8,7 +8,7 @@ if (( $# > 1 )); then
     exit 2
 fi
 
-shelf="${1:-bookshelf}"
+shelf="${1:-assets/bookshelf}"
 archive=https://www.zimmers.net/anonftp/pub/cbm/c64/manuals
 limit=$((2 * 1024 * 1024))
 mkdir -p -- "$shelf"

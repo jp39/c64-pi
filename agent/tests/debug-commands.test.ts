@@ -22,7 +22,10 @@ function fixture() {
   controller.request = async (op) => {
     calls.push(op);
     switch (op) {
-      case "list_disks": return { metadata: { disks: [{ label: "Scratch" }] },
+      case "list_disks": return { metadata: { disks: [{
+        id: "a".repeat(64), label: "Scratch", readonly: false,
+        initialized: true,
+      }] },
         image: Buffer.alloc(0), audio: Buffer.alloc(0) };
       case "screen_text": return { metadata: { epoch: 0, snapshot_ns: 2,
         screen_text: { rows, encoding: "unicode",
@@ -77,6 +80,8 @@ test("preview commands read tools without emitting model messages",
     assert.deepEqual(calls, ["list_disks", "screen_text", "observe", "status"]);
     const output = lines.join("\n");
     assert.match(output, /"label": "Scratch"/);
+    assert.ok(!output.includes("readonly"));
+    assert.ok(!output.includes("initialized"));
     assert.ok(output.includes(`"${"READY.".padEnd(40)}"`));
     assert.match(output, /"byte_length":/);
     const saved = lines.find((line) => line.startsWith("PNG saved: "));

@@ -49,11 +49,13 @@ Use `--attach` to require a responsive existing host; off/unknown state
 fails before Pi starts. It can still use or power off that configured host,
 but cannot power it back on. Use `--socket PATH` to select
 a computer, and `--disks DIR` or `--mute` to configure a newly started
-host. The default collection is `disks/`; missing collection/socket
-directories are created. Software mounts read-only, while `storage/`
-contains direct persistent writable images. `--disk-state` was removed;
-see [disk layout and migration](live-controls.md#disk-collection-and-persistence). Startup options do not reconfigure
-a running C64.
+host. The default software root is `assets/disks/software/`; every image
+there mounts read-only. Six fixed storage disks live under XDG state and
+are formatted lazily on first insertion. `--storage-disks DIR` overrides
+that separate writable root; existing saves are never replaced.
+`--disk-state` was removed. See
+[disk layout and migration](live-controls.md#disk-collection-and-persistence).
+Startup options do not reconfigure a running C64.
 Put disk images in the source collection before starting the host: its
 catalog is scanned at startup, not hot-reloaded. The launcher never deletes
 an existing socket path, including a stale socket or symlink. If it cannot
@@ -62,10 +64,10 @@ connect, inspect that path and any running process before removing it.
 Manual host startup remains available:
 
 ```bash
-mkdir -p disks state
+mkdir -p assets/disks/software
 host_state="${XDG_STATE_HOME:-$HOME/.local/state}/c64-resident"
 mkdir -p "$host_state"
-./zig-out/bin/c64-host --socket "$host_state/host.sock" --disks disks
+./zig-out/bin/c64-host --socket "$host_state/host.sock"
 # In another terminal:
 ./scripts/c64-pi --attach
 ```
@@ -185,7 +187,11 @@ The character gets exactly these tools:
   never replay a partly entered program without inspecting the screen.
 - `keys`: independent down/up, finite duration, keyboard-only release-all.
 - `joystick`: finite controls on physical port 1 or 2; `[]` neutralizes.
-- `list_disks`: IDs and disk labels, not files inside disks.
+- `list_disks`: IDs and disk-box labels, not files inside disks. Storage
+  labels start null; C64 directory headers use opaque disk identifiers.
+- `label_disk`: set/change/clear a storage box label (up to 64 printable
+  ASCII characters; empty clears). Labels persist separately from images,
+  without changing disk identity, contents, insertion, or held input.
 - `insert_disk` / `eject_disk`: direct disks by catalog ID. Software is
   always read-only; `readonly:true` can also protect a storage disk.
 - `reset`: C64 recovery, preserving disk/eject intent but losing RAM.
@@ -265,16 +271,16 @@ leaves the old host running.
 The original **Commodore 64 User's Guide** and **Programmer's Reference
 Guide** are available as Project 64 text transcriptions in the Zimmers
 archive. From the repository root, run `./scripts/fetch-manuals.sh` to
-install both guides into `bookshelf/` without starting Pi. The script
+install both guides into `assets/bookshelf/` without starting Pi. The script
 limits downloads to 2 MiB per book and does not overwrite existing files.
 For a different shelf, pass the same directory to the script and to
 `./scripts/c64-pi --manual-dir DIR`.
 
-`bookshelf/*.txt` is the active bookshelf, not a per-session copy.
+`assets/bookshelf/*.txt` is the active bookshelf, not a per-session copy.
 Pi's isolated `work/` directory does not contain another copy. Manual files
 under OS temporary `c64-pi-*/manuals/` are synthetic integration-test fixtures,
 alongside disposable test disks, and may be removed after the tests finish.
-JiffyDOS PDFs under `bookshelf/jiffydos/` are optional original reference
+JiffyDOS PDFs under `assets/bookshelf/jiffydos/` are optional original reference
 and installation documents; the resident reads only the shelf-root text.
 
 These historical texts are **not MIT-licensed** or bundled with the

@@ -12,7 +12,8 @@ import { maxToolCalls } from "../tools.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 const toolNames = ["power_on", "power_off", "power_status", "observe",
-  "type", "keys", "joystick", "list_disks", "insert_disk", "eject_disk",
+  "type", "keys", "joystick", "list_disks", "label_disk", "insert_disk",
+  "eject_disk",
   "reset", "status", "wait", "list_manuals", "search_manual", "read_manual"];
 
 async function resident(t: TestContext, url: string,

@@ -244,6 +244,9 @@ export class Controller {
       while (performance.now() < deadline) {
         const result = await this.commandStatus(token, signal);
         if (result.command?.status === "failed") {
+          if (result.command.error === "LabelPersistenceUncertain") {
+            throw new CommandUncertain(token);
+          }
           throw new AppliedFailure(result.command.error || "CommandFailed");
         }
         if (result.command?.status === "applied") return result;
