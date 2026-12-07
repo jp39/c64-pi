@@ -18,6 +18,9 @@ export interface HostOptions {
   disks?: string;
   storageDisks?: string;
   mute?: boolean;
+  keyboardSound?: boolean;
+  joystickSound?: boolean;
+  powerSound?: boolean;
   root?: string;
   textCharset?: string;
   historyMs?: number;
@@ -125,6 +128,9 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
     "--output", output, "--firmware", firmware,
     "--system-dir", system, "--save-dir", join(state, "saves")];
   if (options.mute) args.push("--mute");
+  if (options.keyboardSound === false) args.push("--no-keyboard-sound");
+  if (options.joystickSound === false) args.push("--no-joystick-sound");
+  if (options.powerSound === false) args.push("--no-power-sound");
   if (options.historyMs !== undefined) {
     args.push("--history-ms", String(options.historyMs));
   }

@@ -117,6 +117,8 @@ const server = createServer(socket => {
     const metadata = { version: 1, id: request.id, ok: true,
       firmware: args[args.indexOf('--firmware') + 1],
       host_pid: process.pid, state: { pid: process.pid, observations,
+        silentLayers: ['keyboard', 'joystick', 'power'].every(layer =>
+          args.includes('--no-' + layer + '-sound')),
         token: !!(process.env.C64_TEST_API_TOKEN || process.env.C64_COMPATIBLE),
       },
       image: { byte_length: bytes.length } };
@@ -135,7 +137,8 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       t.after(() => { process.env = original; });
       const controller = new Controller(join(root, "state/host.sock"));
       const options = { ...configuration(root),
-        disks: join(root, "disks") };
+        disks: join(root, "disks"), keyboardSound: false,
+        joystickSound: false, powerSound: false };
       const first = await prepareHost(controller, options, selection.requested);
       assert.ok("pid" in first && first.pid);
       t.after(async () => {
@@ -155,6 +158,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       assert.equal(status.observations, 2,
         "A listening socket without video must not finish startup");
       assert.equal(status.token, false);
+      assert.equal(status.silentLayers, true);
       assert.deepEqual((await controller.observe()).image, png);
       const expected = { started: false, firmware: selection.expected };
       assert.deepEqual(await ensureHost(controller, selection.expected,
