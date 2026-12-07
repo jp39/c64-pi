@@ -9,7 +9,7 @@ import { Bookshelf } from "./manuals.ts";
 import { createTools, maxToolCalls } from "./tools.ts";
 import { registerC64Command } from "./debug-commands.ts";
 import { HostPower, HostPowerUncertain } from "./host.ts";
-import { loadPrompt } from "./profile.ts";
+import { loadCharacterPrompt } from "./profile.ts";
 import { skillCatalog } from "./skills.ts";
 import { diagnostic, terminalText } from "./diagnostics.ts";
 import { Commentary } from "./commentary.ts";
@@ -107,7 +107,8 @@ export default function c64Extension(pi: ExtensionAPI) {
           throw new Error("Session must be a regular file, not a symlink");
         }
       }
-      const character = await loadPrompt(process.env.C64_SYSTEM_PROMPT ?? "");
+      const character = await loadCharacterPrompt(
+        process.env.C64_SYSTEM_PROMPT ?? "", directory);
       prompt = `${character}\n\n${skillCatalog}`;
       commentary?.close();
       commentary = process.env.C64_COMMENTARY === "1" ?

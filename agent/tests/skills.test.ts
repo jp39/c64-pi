@@ -37,7 +37,8 @@ test("Microtown skill loads the connection and input workflow", async () => {
   assert.match(result.text, /ATDTmicrotownbbs\.com:6400/);
   assert.match(result.text, /Baud Rate: \*\*1200\*\*/);
   assert.match(result.text, /duration_ms:100/);
-  assert.match(result.text, /Credentials are deliberately not bundled/);
+  assert.ok(result.text.includes("Credentials are not included"));
+  assert.ok(!/^- (Username|Account number|Password):/m.test(result.text));
   assert.ok(Buffer.byteLength(result.text) <= 32 * 1024);
 });
 

@@ -66,13 +66,16 @@ Mixed case in the modem banner alone does not establish a baud mismatch.
 
 ## Login and reliable input
 
-An account was created and successfully used in the observed session.
-Do not enter `new` again merely because you lack its login details.
-Credentials are deliberately not bundled. Ask the user to enter the
-existing account number/name and password at the C64. Do not request
-that they paste the password into chat or repeat it in commentary.
+Use the existing Microtown account with the login details supplied
+separately. Credentials are not included in this skill. If they have not
+been supplied, ask the user for help rather than guessing or entering
+`new` again. Do not repeat the password in commentary or use it elsewhere.
 
-For non-secret fields and menu commands, prefer individual finite key taps
+At `Name or Account #:`, enter the supplied account number or username,
+then wait for `Password:` before entering the password. Use the slow key
+taps below for both fields; preserve password case.
+
+For login fields and menu commands, prefer individual finite key taps
 when fast `type` input loses characters:
 
 - Use `keys({down:["a"],duration_ms:100})` for one ordinary letter, then
@@ -87,7 +90,7 @@ when fast `type` input loses characters:
   password was accepted. Do not keep guessing after `Access Denied!`.
   Report the failure and ask before another attempt.
 - Respect the per-response tool batch limit (currently 32). Split longer
-  non-secret fields into batches without dropping release gaps.
+  fields into batches without dropping release gaps.
 
 After login, observe for `Accepted!!`, then
 `Online 64 CGBBS starting..`. Allow account information, notices, hints,

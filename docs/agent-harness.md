@@ -103,6 +103,7 @@ It contains its own:
 - `settings.json`: optional resident defaults, including `defaultProvider`,
   `defaultModel`, `defaultThinkingLevel`, and compaction settings.
 - `SYSTEM.md`: optional replacement character prompt.
+- `SYSTEM_APPEND.md`: optional private instructions appended to that prompt.
 - `sessions/`: private Pi conversation files.
 - `work/`: a neutral working directory, not the source-code repository.
 
@@ -147,16 +148,61 @@ Prompt selection, in order:
 2. The resident directory's `SYSTEM.md`, if present.
 3. The packaged garage story.
 
-A custom file replaces the story completely. Files must be nonempty UTF-8,
-at most 64 KiB, and are loaded at session start and `/reload`. Editing the
-story does not grant new capabilities; tool restrictions are enforced in
-code.
+A custom file replaces the story completely. After selecting the story,
+the resident appends `SYSTEM_APPEND.md` from its config directory if present,
+including when `--system-prompt` selects an external story. The bundled
+skill catalog follows both. No working-directory files are discovered.
+
+Each file must be nonempty UTF-8 and at most 64 KiB. A missing append file
+is fine; an invalid or unreadable one stops startup rather than silently
+omitting instructions. Both files reload at session start and `/reload`.
+Editing either file does not grant new capabilities; tool restrictions
+remain enforced in code.
 
 ```bash
 ./scripts/c64-pi --model openai/MODEL_ID \
   --system-prompt /path/to/my-story.md \
   --task 'Make a little space game worth showing a friend.'
 ```
+
+### Private Microtown login details
+
+Keep BBS credentials out of bundled skills and all other versioned files.
+Use the private `SYSTEM_APPEND.md` in your resident config directory to
+supply the Microtown account to the model. This is separate from Pi's
+provider auth; never add provider/API credentials to a prompt.
+
+Create an owner-only append file without overwriting an existing one
+(adjust the directory for `XDG_CONFIG_HOME` or `--agent-dir`):
+
+```bash
+(
+  umask 077
+  set -C
+  profile="$HOME/.config/c64-resident/pi"
+  mkdir -p "$profile"
+  chmod 700 "$profile"
+  printf '%s\n' '# Private instructions' > "$profile/SYSTEM_APPEND.md"
+)
+```
+
+Edit that file locally to add a Microtown-only login section containing
+username, account number, and password. State that the credentials are for
+microtownbbs.com:6400 only and must not be repeated in public commentary.
+Do not copy the character story into it. Keep owner-only permissions
+(`chmod 600 FILE`); do not print its contents or put credentials in
+command-line arguments.
+
+Launch normally with your usual options; no extra prompt flag is needed.
+For a running resident, use `/reload` while idle to pick up changes.
+No host restart or C64 reset is needed.
+
+The credentials are still sent to the model provider and may appear in
+private conversation history, compaction summaries, and login tool calls.
+Keep sessions and backups private; avoid `--verbose` and do not publish raw
+transcripts. Removing the private prompt later does not erase older
+conversation history. BBS login also travels over an unencrypted connection;
+use a dedicated password, never one reused for a sensitive account.
 
 The broader premise and future episode ideas are preserved in
 [the concept document](concept.md).
@@ -330,7 +376,8 @@ instructed to call `read_skill` with the matching fixed ID:
   ../agent/skills/sid-wizard/SKILL.md).
 - `microtown-bbs`: [Microtown BBS connection workflow](
   ../agent/skills/microtown-bbs/SKILL.md), including CCGMS settings, slow
-  input, and operator-assisted login. Credentials are not bundled.
+  input, and login using separately supplied credentials. The skill contains
+  no credentials; see [private login details](#private-microtown-login-details).
 
 The full instructions arrive as an ordinary tool result, not a loaded prompt
 or hidden session state. After compaction, the model can read them again.

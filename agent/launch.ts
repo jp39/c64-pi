@@ -8,7 +8,7 @@ import { Bookshelf } from "./manuals.ts";
 import { HostPower, prepareHost, type HostOptions } from "./host.ts";
 import { isFirmware } from "./firmware.ts";
 import { hostPaths } from "./paths.ts";
-import { defaultDir, defaultPrompt, loadPrompt, prepareDirectory }
+import { defaultDir, defaultPrompt, loadCharacterPrompt, prepareDirectory }
   from "./profile.ts";
 import { diagnostic } from "./diagnostics.ts";
 
@@ -106,7 +106,8 @@ async function launch(argv: string[]) {
     }
   }
   promptPath = resolve(promptPath);
-  await loadPrompt(promptPath); // Reject missing/invalid prompts before Pi.
+  // Validate both files before Pi or any host startup side effects.
+  await loadCharacterPrompt(promptPath, directory);
   const seconds = budget(options.get("--seconds"), 86400);
   const turns = budget(options.get("--max-turns"), 1000);
   const paths = hostPaths();

@@ -27,6 +27,19 @@ export async function prepareDirectory(directory: string) {
   return path;
 }
 
+// Append only this profile's optional instructions, never cwd discovery.
+// Missing is optional; malformed or unreadable content must not be ignored.
+export async function loadCharacterPrompt(path: string, directory: string) {
+  const character = await loadPrompt(path);
+  let append: string;
+  try { append = await loadPrompt(join(directory, "SYSTEM_APPEND.md")); }
+  catch (error: any) {
+    if (error.code === "ENOENT") return character;
+    throw error;
+  }
+  return `${character}\n\n${append}`;
+}
+
 export async function loadPrompt(path: string) {
   const file = await open(path, "r");
   try {

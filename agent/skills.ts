@@ -8,7 +8,7 @@ export const bundledSkills = {
   "microtown-bbs": {
     title: "Microtown BBS connection",
     description: "Dial microtownbbs.com:6400 with CCGMS at 1200 baud. " +
-      "PETSCII setup, operator-assisted login, slow input, and navigation.",
+      "PETSCII setup, login with supplied credentials, and slow input.",
   },
   "sid-wizard": {
     title: "SID-Wizard 1.9 music creation",

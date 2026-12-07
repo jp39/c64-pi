@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
-import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, writeFile }
+  from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { apiFixture, type Call } from "./fixture.ts";
@@ -19,12 +20,18 @@ const toolNames = ["power_on", "power_off", "power_status", "observe",
   "list_manuals", "search_manual", "read_manual"];
 
 async function resident(t: TestContext, url: string,
-  prepare?: (socket: string) => Promise<void>, extra: string[] = []) {
+  prepare?: (socket: string) => Promise<void>, extra: string[] = [],
+  append?: string) {
   const directory = await mkdtemp(join(tmpdir(), "c64-resident-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const prompt = "A quiet evening with the computer.\n";
   const path = join(directory, "story.md");
   await writeFile(path, prompt);
+  if (append !== undefined) {
+    const profile = join(directory, "profile");
+    await mkdir(profile, { mode: 0o700 });
+    await writeFile(join(profile, "SYSTEM_APPEND.md"), append);
+  }
   const socket = join(directory, "host.sock");
   await (prepare ? prepare(socket) : hostFixture(t, socket, []));
 
@@ -118,6 +125,40 @@ test("stock Pi sends the character, skill catalog, and fixed tools",
     assert.equal(Object.hasOwn(status, "default_firmware"), false);
     assert.ok(status.available_firmware.includes("stock"));
   });
+
+test("profile append reaches inference without paths or terminal disclosure",
+  async (t) => {
+    const append = "Private fixture instructions, not real credentials.\n";
+    const api = await apiFixture(() => []);
+    t.after(api.close);
+
+    const { code, output, prompt, directory } = await resident(t, api.url,
+      undefined, [], append);
+
+    assert.equal(code, 0, output);
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, 1);
+    const body = api.requests[0];
+    const systems = body.messages.filter((m: any) => m.role === "system");
+    assert.equal(systems.length, 1);
+    assert.equal(systems[0].content,
+      `${prompt}\n\n${append}\n\n${skillCatalog}`);
+    assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
+      toolNames);
+    assert.ok(!JSON.stringify(body).includes(directory));
+    assert.ok(!output.includes(append.trim()));
+  });
+
+test("invalid profile append stops before inference", async (t) => {
+  const api = await apiFixture(() => []);
+  t.after(api.close);
+
+  const { code, output } = await resident(t, api.url, undefined, [], " ");
+
+  assert.notEqual(code, 0, output);
+  assert.equal(api.requests.length, 0);
+  assert.match(output, /Prompt must not be empty/);
+});
 
 test("resident loads bundled skills on demand through ordinary tool results",
   async (t) => {

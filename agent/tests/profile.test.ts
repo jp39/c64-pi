@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Controller, type Metadata } from "../controller.ts";
 import { Bookshelf } from "../manuals.ts";
 import { createTools } from "../tools.ts";
-import { defaultPrompt, loadPrompt } from "../profile.ts";
+import { defaultPrompt, loadCharacterPrompt, loadPrompt }
+  from "../profile.ts";
 import { png } from "./fixture.ts";
 
 class FakeController extends Controller {
@@ -43,6 +44,48 @@ test("garage prompt and complete replacement from a UTF-8 file", async (t) => {
     await writeFile(path, raw);
     await assert.rejects(loadPrompt(path));
   }
+});
+
+test("profile append follows the selected story and refreshes on load",
+  async (t) => {
+    const dir = await temporary(t);
+    const path = join(dir, "story.md");
+    const append = join(dir, "SYSTEM_APPEND.md");
+    await writeFile(path, "Custom story.\n");
+
+    assert.equal(await loadCharacterPrompt(path, dir), "Custom story.\n");
+    await writeFile(append, "Extra instructions.\n");
+
+    for (const story of [defaultPrompt, path]) {
+      assert.equal(await loadCharacterPrompt(story, dir),
+        `${await loadPrompt(story)}\n\nExtra instructions.\n`);
+    }
+
+    await writeFile(append, "Updated instructions.\n");
+
+    assert.equal(await loadCharacterPrompt(path, dir),
+      "Custom story.\n\n\nUpdated instructions.\n");
+
+    await rm(append);
+
+    assert.equal(await loadCharacterPrompt(path, dir), "Custom story.\n");
+  });
+
+test("invalid profile append is rejected", async (t) => {
+  const dir = await temporary(t);
+  const append = join(dir, "SYSTEM_APPEND.md");
+
+  for (const raw of ["", " ", Buffer.from([255]),
+    Buffer.alloc(65537, 65)]) {
+    await writeFile(append, raw);
+
+    await assert.rejects(loadCharacterPrompt(defaultPrompt, dir));
+  }
+
+  await rm(append);
+  await mkdir(append);
+
+  await assert.rejects(loadCharacterPrompt(defaultPrompt, dir), /file/);
 });
 
 test("bookshelf: literal search, ranges, bounded excerpts, no symlinks",
