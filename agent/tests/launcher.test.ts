@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm, symlink, readFile }
   from "node:fs/promises";
@@ -117,6 +119,7 @@ const server = createServer(socket => {
     const metadata = { version: 1, id: request.id, ok: true,
       firmware: args[args.indexOf('--firmware') + 1],
       host_pid: process.pid, state: { pid: process.pid, observations,
+        borderless: args.includes('--borderless'),
         silentLayers: ['keyboard', 'joystick', 'power'].every(layer =>
           args.includes('--no-' + layer + '-sound')),
         token: !!(process.env.C64_TEST_API_TOKEN || process.env.C64_COMPATIBLE),
@@ -138,7 +141,8 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       const controller = new Controller(join(root, "state/host.sock"));
       const options = { ...configuration(root),
         disks: join(root, "disks"), keyboardSound: false,
-        joystickSound: false, powerSound: false };
+        joystickSound: false, powerSound: false,
+        borderless: selection.roms };
       const first = await prepareHost(controller, options, selection.requested);
       assert.ok("pid" in first && first.pid);
       t.after(async () => {
@@ -159,6 +163,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
         "A listening socket without video must not finish startup");
       assert.equal(status.token, false);
       assert.equal(status.silentLayers, true);
+      assert.equal(status.borderless, selection.roms);
       assert.deepEqual((await controller.observe()).image, png);
       const expected = { started: false, firmware: selection.expected };
       assert.deepEqual(await ensureHost(controller, selection.expected,
@@ -168,12 +173,54 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       // Operator startup preferences never change a running machine, even
       // when the requested profile differs or its local ROMs are missing.
       const other = selection.expected === "stock" ? "jiffydos" : "stock";
-      assert.deepEqual(await prepareHost(controller, options, other), expected);
+      const changed = { ...options, borderless: !options.borderless };
+      assert.deepEqual(await prepareHost(controller, changed, other), expected);
       assert.deepEqual(await prepareHost(controller,
-        { ...options, attach: true }, other), expected);
-      assert.equal((await controller.status()).pid, first.pid);
+        { ...changed, attach: true }, other), expected);
+      const attached = await controller.status();
+      assert.equal(attached.pid, first.pid);
+      assert.equal(attached.borderless, selection.roms);
   });
 }
+
+test("operator borderless switch reaches host options and resume only",
+  async (t) => {
+    const root = await directory(t);
+    const hook = join(root, "spawn.mjs");
+    const result = join(root, "spawn.json");
+    // Intercept only Pi's spawn. --help skips all native host interaction.
+    await writeFile(hook, `
+import cp from 'node:child_process';
+import { syncBuiltinESMExports } from 'node:module';
+import { writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+cp.spawn = (_file, args, options) => {
+  writeFileSync(${JSON.stringify(result)}, JSON.stringify({
+    args, host: JSON.parse(options.env.C64_HOST_OPTIONS),
+    resume: options.env.C64_RESUME_COMMAND,
+  }));
+  const child = new EventEmitter();
+  queueMicrotask(() => child.emit('exit', 0));
+  return child;
+};
+syncBuiltinESMExports();
+`);
+
+    for (const borderless of [false, true]) {
+      await promisify(execFile)(process.execPath, [
+        "--import", "tsx", "--import", hook, "agent/launch.ts",
+        "--agent-dir", join(root, "profile"),
+        "--host-state-dir", join(root, "state"),
+        "--system-dir", root, "--help",
+        ...(borderless ? ["--borderless"] : []),
+      ]);
+      const launched = JSON.parse(await readFile(result, "utf8"));
+
+      assert.equal(launched.host.borderless, borderless);
+      assert.equal(launched.resume.includes(" --borderless"), borderless);
+      assert.equal(launched.args.includes("--borderless"), false);
+    }
+  });
 
 test("failed native launch reports its log, not a login error", async (t) => {
   const root = await directory(t);

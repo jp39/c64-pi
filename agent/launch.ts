@@ -20,7 +20,8 @@ const values = new Set(["--agent-dir", "--socket", "--disks", "--storage-disks",
   "--manual-dir", "--system-prompt", "--task", "--seconds", "--max-turns",
   "--base-url", "--api", "--token-env", "--text-charset", "--history-ms",
   "--firmware", "--host-state-dir", "--system-dir"]);
-const switches = new Set(["--attach", "--mute", "--no-keyboard-sound",
+const switches = new Set(["--attach", "--mute", "--borderless",
+  "--no-keyboard-sound",
   "--no-joystick-sound", "--no-power-sound", "--no-thinking",
   "--show-thinking", "--ephemeral"]);
 
@@ -62,7 +63,8 @@ function resumePrefix(options: Map<string, string>) {
     const value = options.get(flag);
     if (value) args.push(flag, value);
   }
-  for (const flag of ["--attach", "--mute", "--no-keyboard-sound",
+  for (const flag of ["--attach", "--mute", "--borderless",
+    "--no-keyboard-sound",
     "--no-joystick-sound", "--no-power-sound"]) {
     if (options.has(flag)) args.push(flag);
   }
@@ -121,6 +123,7 @@ async function launch(argv: string[]) {
   const hostOptions: HostOptions = {
     historyMs, stateDir, systemDir,
     attach: options.has("--attach"), mute: options.has("--mute"),
+    borderless: options.has("--borderless"),
     keyboardSound: !options.has("--no-keyboard-sound"),
     joystickSound: !options.has("--no-joystick-sound"),
     powerSound: !options.has("--no-power-sound"),
