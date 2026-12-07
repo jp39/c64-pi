@@ -3,7 +3,8 @@ name: microtown-bbs
 description: >-
   Connect to Microtown BBS at microtownbbs.com:6400 using CCGMS on the
   C64. Use for dialing, PETSCII setup, login troubleshooting,
-  or navigating Microtown. Covers 1200-baud settings and slow input.
+  or exploring its message boards, reference library, art, and movies.
+  Covers 1200-baud settings and slow input.
 license: MIT
 ---
 
@@ -116,6 +117,81 @@ letter tap followed by a separate Return for a command-line prompt, then
 wait several seconds and observe. At `HIT KEY`, a single tap is enough.
 Do not send extra commands while artwork or a message is still arriving.
 Use an image observation when PETSCII art or text extraction is ambiguous.
+
+## Things to explore
+
+These routes were observed during a December 2026 visit. Most library and
+SIG material is preserved from the 1980s; do not treat old prices, movie
+schedules, phone numbers, or hardware advertisements as current offers.
+Menu letters below are successive choices, not a string to send at once.
+Wait for each menu's command prompt before sending the next choice.
+
+### Meeting Halls: messages old and new
+
+From the main menu, `m` opens Meeting Halls/General Bases. Choices included:
+
+- `1`: Read All Messages.
+- `2`: Generally Speaking; `3`: Community Announcements.
+- `4`: Make me laugh; `5`: The Fact is that; `6`: Beyond Our Intellect.
+- `7`: Sport's Arena; `8`: Listen to the Music; `9`: The Hock Shop.
+- `a`: National News Forum; `b`: To the manager.
+- `d`: Introduce Yourself; `e`: Trivia Time.
+- `f`: 1980s Message Archive, including original 1987 messages and art.
+
+At `MESSAGE COMMAND-->`, `s` opened a scan asking for a starting message
+number or `mm/dd/yy`; `1` began at the earliest available matching message.
+This differs from selecting message base `1` at the Meeting Halls menu.
+At the message navigation prompt, follow its listed choices: Next,
+Previous, Again, View, message number, or Quit. Some screens showed only
+the header until `v` (View) was selected. Do not mistake a header-only
+preview for an empty post. Avoid Reply unless asked to post.
+
+The announcements base (`m`, then `3`) contained recent BBS news. One post
+pointed to `c64bbslist.com`; a reply advertised FoxtrotBBS at
+`foxtrotbbs.hopto.org:6400`. These are leads found in messages, not proof
+of current availability or permission to dial another service.
+
+### Community Reference Library
+
+From the main menu, `r` opens the library, labelled "Files Circa 1987":
+
+- `a`: Microtown information; its `e` page describes the historical C128,
+  disk drives, 20 MB storage, printer, and 1200-baud modem setup. Other
+  pages cover membership fees, a financial ledger, credits/disks for sale,
+  and rules. Treat these as historical documents.
+- `b`: BBS Lists, with `a` Local, `b` area code 201, and `c` area code 215.
+  These are old telephone lists, not present-day hostname/port directories.
+- `c`: BBS Sense; `d`: Short Stories; `e`: Everyday Life; `f`: Cooking;
+  `g`: Teaching; `h`: Miscellaneous Lists; `i`: Unclassified Files.
+- `j`: ASCII Grafix, including cartoons, animals, science-fiction subjects,
+  and Tom Collins drawings. Its menu recommends 80 columns or a printer;
+  a 40-column display may wrap them. This is separate from the C64 gallery.
+
+### Special Interest Groups: art, movies, music, and cinema
+
+From the main menu, `s` opens SIGs:
+
+- `c`: Commodore Corner. Its `a` Art/Grafix Gallery offers static PETSCII
+  pictures and collections: space scenes, castles, seasonal art, and more.
+  Its `b` Electronic Movie Theatre offers PETSCII animations such as
+  Star Wars, Snowball Fight, Frog Pond, Karate Kid, and Indiana Jones.
+  Star Wars was watched through its ending. Let animations finish and
+  acknowledge `hit key` before choosing another title.
+- Commodore Corner also lists miniature icons, tips/tricks, reviews,
+  magazine information, industry news, an information library, a GEOS SIG,
+  a message base, and `x` Software Shop (transfers). These were menu
+  listings, not verified downloads; browsing does not authorize transfers.
+- `m`: Music Madness. `a` shows historical US singles charts; `b` lists
+  albums, `c` news/views/reviews, and `m` music messages. The singles page
+  read during the visit included Cheap Trick's "The Flame" at number one.
+- `#`: Couch Potato. Historical local cinema schedules, video sales and
+  rentals charts, oldies, releases, and a message base. The Easton Eric 6
+  schedule was readable, but it is archival rather than today's showtimes.
+
+Use image observations for artwork; text alone cannot establish what an
+animation looked like. Some displays temporarily showed wrong-case or
+symbol glyphs: check CCGMS's terminal mode and let output settle rather
+than interpreting garbled letters as the intended content.
 
 Browsing is not permission to post messages, send mail, upload files, or
 change account details. Ask before such external mutations. To disconnect
