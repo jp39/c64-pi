@@ -9,12 +9,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { apiFixture, type Call } from "./fixture.ts";
 import { maxToolCalls } from "../tools.ts";
+import { skillCatalog } from "../skills.ts";
 
 const root = resolve(import.meta.dirname, "../..");
 const toolNames = ["power_on", "power_off", "power_status", "observe",
   "type", "keys", "joystick", "list_disks", "label_disk", "insert_disk",
   "eject_disk",
-  "reset", "status", "wait", "list_manuals", "search_manual", "read_manual"];
+  "reset", "status", "wait", "read_skill",
+  "list_manuals", "search_manual", "read_manual"];
 
 async function resident(t: TestContext, url: string,
   prepare?: (socket: string) => Promise<void>, extra: string[] = []) {
@@ -78,7 +80,7 @@ for (const status of [400, 429]) {
     });
 }
 
-test("stock Pi sends only the character and fixed tools, preserving power",
+test("stock Pi sends the character, skill catalog, and fixed tools",
   async (t) => {
     const api = await apiFixture((_body, turn) => turn === 1 ?
       [{ name: "power_status", args: {} }] : []);
@@ -92,7 +94,8 @@ test("stock Pi sends only the character and fixed tools, preserving power",
     for (const body of api.requests) {
       const systems = body.messages.filter((m: any) => m.role === "system");
       assert.equal(systems.length, 1);
-      assert.equal(systems[0].content, prompt);
+      assert.equal(systems[0].content, `${prompt}\n\n${skillCatalog}`);
+      assert.ok(!systems[0].content.includes("# SID-Wizard music creation"));
       assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
         toolNames);
       for (const tool of body.tools) {
@@ -114,6 +117,32 @@ test("stock Pi sends only the character and fixed tools, preserving power",
     assert.equal(status.firmware, "stock");
     assert.equal(Object.hasOwn(status, "default_firmware"), false);
     assert.ok(status.available_firmware.includes("stock"));
+  });
+
+test("resident loads bundled skills on demand through ordinary tool results",
+  async (t) => {
+    const api = await apiFixture((_body, turn) => turn === 1 ?
+      [{ name: "read_skill", args: { skill_id: "sid-wizard" } }] : []);
+    t.after(api.close);
+
+    const { code, output, directory } = await resident(t, api.url);
+
+    assert.equal(code, 0, output);
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, 2);
+    const result = api.requests[1].messages.find((m: any) => m.role === "tool");
+    const skill = JSON.parse(result.content);
+    assert.equal(skill.skill_id, "sid-wizard");
+    assert.match(skill.text, /# SID-Wizard music creation/);
+    for (const body of api.requests) {
+      const serialized = JSON.stringify(body);
+      for (const privateText of [root, directory, "fixture-secret",
+        "inherited-private-context"]) {
+        assert.ok(!serialized.includes(privateText), privateText);
+      }
+      assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
+        toolNames);
+    }
   });
 
 for (const commentary of [false, true]) {

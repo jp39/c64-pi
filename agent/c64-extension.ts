@@ -10,6 +10,7 @@ import { createTools, maxToolCalls } from "./tools.ts";
 import { registerC64Command } from "./debug-commands.ts";
 import { HostPower, HostPowerUncertain } from "./host.ts";
 import { loadPrompt } from "./profile.ts";
+import { skillCatalog } from "./skills.ts";
 import { diagnostic, terminalText } from "./diagnostics.ts";
 import { Commentary } from "./commentary.ts";
 
@@ -106,7 +107,8 @@ export default function c64Extension(pi: ExtensionAPI) {
           throw new Error("Session must be a regular file, not a symlink");
         }
       }
-      prompt = await loadPrompt(process.env.C64_SYSTEM_PROMPT ?? "");
+      const character = await loadPrompt(process.env.C64_SYSTEM_PROMPT ?? "");
+      prompt = `${character}\n\n${skillCatalog}`;
       commentary?.close();
       commentary = process.env.C64_COMMENTARY === "1" ?
         new Commentary((text, signal) =>

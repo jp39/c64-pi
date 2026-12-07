@@ -125,9 +125,10 @@ provider keys and `PI_*`/`C64_*` runtime variables before starting Pi.
 cache warming.
 
 A final `context_with_system` projection supplies exactly the character
-prompt and fixed C64 declarations, removing Pi's appended coding/working-
-directory context. Session start rejects a cwd or persistent session outside
-the profile and scans resumed history for non-C64 tool calls. `/new` and
+prompt, bundled skill catalog, and fixed C64 declarations, removing Pi's
+appended coding/working-directory context. Session start rejects a cwd or
+persistent session outside the profile and scans resumed history for
+non-C64 tool calls. `/new` and
 `/resume` re-run these checks. Stock Pi operator features such as `!` remain
 available to the human; they are not model tools.
 
@@ -198,9 +199,11 @@ The character gets exactly these tools:
 - `status`: keyboard/joystick/typing/disk state, not CPU/RAM inspection.
 - `wait`: let the machine keep running for up to five seconds.
 - `list_manuals`, `search_manual`, `read_manual`: the curated bookshelf.
+- `read_skill`: bundled C64 instructions by fixed skill ID.
 
-Only the power and bookshelf tools work when the C64 is off. An occupied
-socket that doesn't answer is `unknown`, not `off`; the resident won't
+Only the power, bookshelf, and skill tools work when the C64 is off. An
+occupied socket that doesn't answer is `unknown`, not `off`; the resident
+won't
 remove the socket or start a competing host.
 
 No shell, evaluator, general RPC, arbitrary file reader/writer, URL fetch,
@@ -306,6 +309,30 @@ Sources:
 - [User's Guide scan](https://www.zimmers.net/anonftp/pub/cbm/c64/manuals/C64_Users_Guide.pdf)
 - [Programmer's Reference text](https://www.zimmers.net/anonftp/pub/cbm/c64/manuals/c64-programmers-reference-guide.txt)
 - [Archive and copyright notice](https://www.zimmers.net/anonftp/pub/cbm/c64/manuals/index.html)
+
+## Bundled C64 skills
+
+The resident advertises a small fixed skill catalog alongside the character
+prompt, including custom character files. Before a matching task, it is
+instructed to call `read_skill({skill_id: "sid-wizard"})` for the bundled
+[SID-Wizard music workflow](../agent/skills/sid-wizard/SKILL.md). The full
+instructions arrive as an ordinary tool result, not an always-loaded prompt
+or hidden session state. After compaction, the model can read them again.
+
+This is not Pi skill discovery: `--no-skills` remains enabled. There is no
+skill directory override, profile discovery, model-selected path/URL, script
+execution, or new filesystem/shell tool. Only IDs explicitly registered in
+`agent/skills.ts` can be loaded. Missing files, symlink roots/directories or
+files, non-regular files, invalid UTF-8/NUL content, and documents over
+32 KiB or 1000 lines are rejected instead of returning partial instructions.
+Successful reads are cached for the extension lifetime; `/reload` refreshes
+the catalog/code and cached text. A running resident needs `/reload` (while
+idle) or a restart to pick up this loader. Neither resets the C64.
+
+Bundled skills are project-owned MIT knowledge summaries, separate from the
+historical bookshelf. Additions require a reviewed skill document and a
+fixed registry entry; simply dropping a file into a directory does not expose
+it. Skills grant no additional tools or permissions.
 
 ## Other models and compatible APIs
 

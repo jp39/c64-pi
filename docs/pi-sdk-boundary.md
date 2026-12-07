@@ -12,7 +12,7 @@ application of Pi, not a second model/provider framework.
 | Request serialization, SSE, image messages, model calls | Pi providers |
 | Conversation storage, resume, context compaction | Pi sessions |
 | Model/tool conversation loop and tool execution | Pi agent/session |
-| Character file, curated books, screen/control tools | Resident application |
+| Character, curated books/skills, screen/control tools | Resident application |
 | Native startup, socket framing, input expiry/receipts | C64 adapter/host |
 | Private config and explicit resource/tool selection | Resident application |
 | Turn/time budget and uncertain-action stop | Resident safety policy |
@@ -29,9 +29,10 @@ screen.
 
 The extension is a narrow Pi adapter. A final `context_with_system`
 projection keeps Pi's appended coding/working-directory context out of the
-character prompt. Tool declarations include only the fixed C64 bookshelf and
-controls. Session start rejects a working directory or persistent session
-outside the resident profile and scans resumed history for non-C64 calls.
+character prompt and bundled skill catalog. Tool declarations include only
+the fixed C64 bookshelf, bundled-skill reader, and controls. Session start
+rejects a working directory or persistent session outside the resident
+profile and scans resumed history for non-C64 calls.
 
 Pi's built-in `/login`, `/logout`, and `/model` handle authentication and
 model selection. No coding-agent tokens are copied and no SDK internals
@@ -80,8 +81,8 @@ uncertain native command. See
 The extension keeps the original safety policies: bounded tool batches,
 no duplicate call IDs (including resumed history), an image-capable model,
 operator time/turn limits, and an immediate stop after an uncertain native
-mutation. C64/bookshelf tools are the only model tools. `!` remains an
-operator-facing stock Pi feature, not a model capability.
+mutation. C64/bookshelf/bundled-skill tools are the only model tools. `!`
+remains an operator-facing stock Pi feature, not a model capability.
 
 See [verification](results.md) for automated coverage and manually checked
 interactive behavior. Tests use disposable state and scripted loopback

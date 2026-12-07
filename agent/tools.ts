@@ -5,6 +5,7 @@ import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller, RemoteError } from "./controller.ts";
 import { Bookshelf, sources } from "./manuals.ts";
+import { BundledSkills, bundledSkills } from "./skills.ts";
 import { HostPowerUncertain, type HostPower } from "./host.ts";
 
 // One limit drives both admission and the model-visible instructions.
@@ -288,6 +289,14 @@ export function createTools(controller: Controller, shelf: Bookshelf,
       await sleep(milliseconds, undefined, { signal });
       return result({ waited_ms: milliseconds });
     }, true);
+
+  const skills = new BundledSkills();
+  add("read_skill", "Read bundled C64 instructions by fixed ID. " +
+    "No paths or scripts. Returns the full text, at most 32 KiB and " +
+    "1000 lines; unavailable or oversized skills report an error.",
+    object({ skill_id: T.Union(Object.keys(bundledSkills).map((id) =>
+      T.Literal(id))) }),
+    async ({ skill_id }) => result(await skills.read(skill_id)));
 
   const manual = T.Union(Object.keys(sources).map((id) => T.Literal(id)));
   const start = T.Optional(integer(1, 100000));
