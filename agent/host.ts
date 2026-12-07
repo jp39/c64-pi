@@ -18,6 +18,7 @@ export interface HostOptions {
   disks?: string;
   storageDisks?: string;
   mute?: boolean;
+  modem?: boolean;
   borderless?: boolean;
   commentary?: boolean;
   keyboardSound?: boolean;
@@ -130,6 +131,7 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
     "--output", output, "--firmware", firmware,
     "--system-dir", system, "--save-dir", join(state, "saves")];
   if (options.mute) args.push("--mute");
+  if (options.modem) args.push("--modem");
   if (options.borderless) args.push("--borderless");
   if (options.commentary) args.push("--commentary");
   if (options.keyboardSound === false) args.push("--no-keyboard-sound");
