@@ -168,11 +168,11 @@ for (const modem of [false, true]) {
       join(root, "agent/prompts/modem.md"), "utf8") : "";
     assert.equal(systems[0].content,
       `${prompt}${guidance}\n\n${append}\n\n${skillCatalog}`);
-    assert.equal(systems[0].content.includes("There may also be a modem"),
+    assert.equal(systems[0].content.includes("A modem is connected"),
       modem);
     assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
       toolNames);
-    assert.ok(!output.includes("There may also be a modem"));
+    assert.ok(!output.includes("A modem is connected"));
   });
 }
 

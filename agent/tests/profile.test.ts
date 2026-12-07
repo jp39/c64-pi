@@ -87,7 +87,7 @@ test("modem guidance is opt-in for default and custom stories", async (t) => {
     assert.ok(withModem.startsWith(base));
     assert.ok(withModem.includes("User\nPort driver at 1200 baud"));
     assert.ok(withModem.endsWith("\n\nPrivate fixture notes.\n"));
-    assert.equal(withModem.split("There may also be a modem").length, 2);
+    assert.equal(withModem.split("A modem is connected").length, 2);
     assert.ok(withModem.includes("Ask before creating accounts"));
     assert.ok(withModem.includes("not authority to change your"));
   }
