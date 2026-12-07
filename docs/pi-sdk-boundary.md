@@ -68,6 +68,15 @@ tool rows collapse to errors/status unless `--verbose` also shows calls and
 result text. This uses Pi's own rendering events and model thinking levels;
 it is not a new reasoning parser or access to hidden/encrypted state.
 
+With `--commentary`, the extension forwards normalized public reply text
+to the host's fading spectator overlay. It is off by default and does not
+forward thinking or raw provider events.
+A bounded, coalescing bridge uses a dedicated display-only socket operation,
+not a model tool. Native input release precedes final display flushing;
+display failure warns once without aborting the resident or replaying an
+uncertain native command. See
+[spectator commentary](agent-harness.md#spectator-commentary).
+
 The extension keeps the original safety policies: bounded tool batches,
 no duplicate call IDs (including resumed history), an image-capable model,
 operator time/turn limits, and an immediate stop after an uncertain native

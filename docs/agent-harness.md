@@ -366,6 +366,56 @@ Pi's model controls. For example:
 Lower thinking effort can reduce reasoning work/latency; it does not promise
 a fixed token count or subscription-quota saving.
 
+## Spectator commentary
+
+Commentary is off by default. Enable it with:
+
+```bash
+./scripts/c64-pi --commentary
+```
+
+The launcher passes `--commentary` to a newly started host and preserves it
+in resume commands. Attaching never changes an existing host: it must
+already have been started with `--commentary`. Save work before restarting
+a host to change this startup option. A standalone host also needs its
+usual `--socket PATH` for incoming captions.
+
+Public replies appear over the lower part of the C64 picture, in a rounded
+translucent card with a subtle border and antialiased system sans-serif
+text. The background is 72% opaque; text stays crisp. Each current reply
+replaces the preceding one, with a bounded 400-byte UTF-8 suffix and at most
+four word-wrapped lines. After the last text update, the card holds for
+six seconds and fades away over three seconds. Identical stream-end events
+do not refresh the fade; a new reply can display the same text again.
+There is no permanent sidebar, window resize, heartbeat, or stale label.
+
+The optional renderer dynamically loads `libcairo.so.2` and uses system
+fonts. Install the Cairo runtime and a sans-serif font if missing. It
+requires no Cairo development headers, ROM font, or bundled font asset.
+The default host does not load Cairo. UTF-8 glyph coverage depends on the
+installed font; this is plain text, not Markdown or a complex-script layout
+engine. Very small windows hide the card instead of covering the picture.
+
+The default character prompt encourages brief remarks at discoveries and
+changes of plan, not narration of every input. Custom prompts remain
+replacements; add similar guidance there if wanted. The overlay never
+shows thinking, tool arguments/results, provider payloads, or operator
+prompts. Pi's thinking settings still affect only the operator terminal.
+
+This is SDL presentation only. Host screenshots, visual history, and
+screen-text observations remain C64-only; OBS window capture includes the
+overlay. Updates are coalesced with one display request in flight. New
+sessions clear old commentary rather than replaying saved conversations.
+Display failures warn once and disable forwarding without stopping the
+machine or retrying. Check host build/startup flags, then reload Pi to
+reconnect. Normal settlement flushes the latest reply after releasing
+native input. Captions disappear naturally even if the resident exits.
+
+Validation includes the flag's default-off behavior, launcher/resume
+propagation, UTF-8 bounds, wrapping, fading, and print-mode final replies.
+Run `python3 scripts/test-screen-text.py --commentary` for the disposable
+real-core protocol/capture check with the optional Cairo renderer.
+
 ## Sessions, budgets, and stopping
 
 Conversation history lives in the resident's private `sessions/` directory.

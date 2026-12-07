@@ -34,11 +34,13 @@ For current behavior, tools, and setup, see the
 [resident guide](agent-harness.md) and [host architecture](architecture.md). This document records the creative
 direction, not a second API specification.
 
-## Watching and streaming: future work
+## Watching and streaming
 
 - Make the C64 screen and sound the main attraction.
-- Provide brief public commentary: intentions, observations, and progress,
-  not private reasoning or the resident's unfiltered operator terminal.
+- Opt-in public replies fade over the C64 picture: intentions,
+  observations, and progress, not private reasoning or the unfiltered
+  operator terminal.
+  See [spectator commentary](agent-harness.md#spectator-commentary).
 - Display a current project or goal so viewers understand the activity.
 - Show action captions and disk-handling events.
 - Try edited highlights and recorded episodes before building a live stream.

@@ -21,6 +21,7 @@ const values = new Set(["--agent-dir", "--socket", "--disks", "--storage-disks",
   "--base-url", "--api", "--token-env", "--text-charset", "--history-ms",
   "--firmware", "--host-state-dir", "--system-dir"]);
 const switches = new Set(["--attach", "--mute", "--borderless",
+  "--commentary",
   "--no-keyboard-sound",
   "--no-joystick-sound", "--no-power-sound", "--no-thinking",
   "--show-thinking", "--ephemeral"]);
@@ -64,6 +65,7 @@ function resumePrefix(options: Map<string, string>) {
     if (value) args.push(flag, value);
   }
   for (const flag of ["--attach", "--mute", "--borderless",
+    "--commentary",
     "--no-keyboard-sound",
     "--no-joystick-sound", "--no-power-sound"]) {
     if (options.has(flag)) args.push(flag);
@@ -124,6 +126,7 @@ async function launch(argv: string[]) {
     historyMs, stateDir, systemDir,
     attach: options.has("--attach"), mute: options.has("--mute"),
     borderless: options.has("--borderless"),
+    commentary: options.has("--commentary"),
     keyboardSound: !options.has("--no-keyboard-sound"),
     joystickSound: !options.has("--no-joystick-sound"),
     powerSound: !options.has("--no-power-sound"),
@@ -165,6 +168,7 @@ async function launch(argv: string[]) {
     !["NODE_OPTIONS", "NODE_PATH"].includes(name)));
   Object.assign(env, { PI_OFFLINE: "1", C64_PI_PROFILE: directory,
     C64_HOST_SOCKET: socket, C64_MANUAL_DIR: manuals,
+    C64_COMMENTARY: options.has("--commentary") ? "1" : "0",
     C64_HOST_OPTIONS: JSON.stringify(hostOptions),
     C64_SYSTEM_PROMPT: promptPath, C64_RESUME_COMMAND: resumePrefix(options),
     C64_VERBOSE: args.includes("--verbose") ?

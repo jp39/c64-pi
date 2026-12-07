@@ -11,6 +11,7 @@ import { registerC64Command } from "./debug-commands.ts";
 import { HostPower, HostPowerUncertain } from "./host.ts";
 import { loadPrompt } from "./profile.ts";
 import { diagnostic, terminalText } from "./diagnostics.ts";
+import { Commentary } from "./commentary.ts";
 
 const empty = () => ({ render: () => [], invalidate() {} });
 
@@ -32,6 +33,7 @@ export default function c64Extension(pi: ExtensionAPI) {
   const power = new HostPower(controller,
     JSON.parse(process.env.C64_HOST_OPTIONS ?? "{}"));
   const verbose = process.env.C64_VERBOSE === "1";
+  let commentary: Commentary | undefined;
   let prompt = "";
   let failure: Error | undefined;
   let current: ExtensionContext | undefined;
@@ -105,6 +107,15 @@ export default function c64Extension(pi: ExtensionAPI) {
         }
       }
       prompt = await loadPrompt(process.env.C64_SYSTEM_PROMPT ?? "");
+      commentary?.close();
+      commentary = process.env.C64_COMMENTARY === "1" ?
+        new Commentary((text, signal) =>
+        controller.request("commentary", { text }, signal), () => {
+        const message = "Spectator commentary disconnected; reload Pi to " +
+          "reconnect after checking the host build/status.";
+        if (ctx.hasUI) ctx.ui.notify(message, "warning");
+        else console.error(message);
+      }) : undefined;
       seen.clear();
       for (const entry of ctx.sessionManager.getEntries()) {
         if (entry.type !== "message" || entry.message.role !== "assistant") {
@@ -156,6 +167,9 @@ export default function c64Extension(pi: ExtensionAPI) {
       })) }, ...history];
     return { messages };
   });
+  pi.on("message_update", (event) => {
+    commentary?.update(event.assistantMessageEvent);
+  });
   pi.on("message_end", (event) => {
     if (event.message.role !== "assistant") return;
     const calls = event.message.content.filter((part) =>
@@ -204,6 +218,14 @@ export default function c64Extension(pi: ExtensionAPI) {
     if (!(failure instanceof HostPowerUncertain) &&
         (await power.status()).state === "on") await controller.neutralize();
   };
-  pi.on("agent_settled", release);
-  pi.on("session_shutdown", release);
+  pi.on("agent_settled", async () => {
+    await release();
+    await commentary?.drain();
+  });
+  pi.on("session_shutdown", async () => {
+    try {
+      await release();
+      await commentary?.drain();
+    } finally { commentary?.close(); }
+  });
 }

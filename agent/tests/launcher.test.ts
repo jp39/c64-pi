@@ -120,6 +120,7 @@ const server = createServer(socket => {
       firmware: args[args.indexOf('--firmware') + 1],
       host_pid: process.pid, state: { pid: process.pid, observations,
         borderless: args.includes('--borderless'),
+        commentary: args.includes('--commentary'),
         silentLayers: ['keyboard', 'joystick', 'power'].every(layer =>
           args.includes('--no-' + layer + '-sound')),
         token: !!(process.env.C64_TEST_API_TOKEN || process.env.C64_COMPATIBLE),
@@ -142,7 +143,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       const options = { ...configuration(root),
         disks: join(root, "disks"), keyboardSound: false,
         joystickSound: false, powerSound: false,
-        borderless: selection.roms };
+        borderless: selection.roms, commentary: selection.roms };
       const first = await prepareHost(controller, options, selection.requested);
       assert.ok("pid" in first && first.pid);
       t.after(async () => {
@@ -164,6 +165,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       assert.equal(status.token, false);
       assert.equal(status.silentLayers, true);
       assert.equal(status.borderless, selection.roms);
+      assert.equal(status.commentary, selection.roms);
       assert.deepEqual((await controller.observe()).image, png);
       const expected = { started: false, firmware: selection.expected };
       assert.deepEqual(await ensureHost(controller, selection.expected,
@@ -173,17 +175,19 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       // Operator startup preferences never change a running machine, even
       // when the requested profile differs or its local ROMs are missing.
       const other = selection.expected === "stock" ? "jiffydos" : "stock";
-      const changed = { ...options, borderless: !options.borderless };
+      const changed = { ...options, borderless: !options.borderless,
+        commentary: !options.commentary };
       assert.deepEqual(await prepareHost(controller, changed, other), expected);
       assert.deepEqual(await prepareHost(controller,
         { ...changed, attach: true }, other), expected);
       const attached = await controller.status();
       assert.equal(attached.pid, first.pid);
       assert.equal(attached.borderless, selection.roms);
+      assert.equal(attached.commentary, selection.roms);
   });
 }
 
-test("operator borderless switch reaches host options and resume only",
+test("operator display switches reach host options and resume only",
   async (t) => {
     const root = await directory(t);
     const hook = join(root, "spawn.mjs");
@@ -206,19 +210,21 @@ cp.spawn = (_file, args, options) => {
 syncBuiltinESMExports();
 `);
 
-    for (const borderless of [false, true]) {
-      await promisify(execFile)(process.execPath, [
-        "--import", "tsx", "--import", hook, "agent/launch.ts",
-        "--agent-dir", join(root, "profile"),
-        "--host-state-dir", join(root, "state"),
-        "--system-dir", root, "--help",
-        ...(borderless ? ["--borderless"] : []),
-      ]);
-      const launched = JSON.parse(await readFile(result, "utf8"));
+    for (const name of ["borderless", "commentary"]) {
+      for (const enabled of [false, true]) {
+        await promisify(execFile)(process.execPath, [
+          "--import", "tsx", "--import", hook, "agent/launch.ts",
+          "--agent-dir", join(root, "profile"),
+          "--host-state-dir", join(root, "state"),
+          "--system-dir", root, "--help",
+          ...(enabled ? [`--${name}`] : []),
+        ]);
+        const launched = JSON.parse(await readFile(result, "utf8"));
 
-      assert.equal(launched.host.borderless, borderless);
-      assert.equal(launched.resume.includes(" --borderless"), borderless);
-      assert.equal(launched.args.includes("--borderless"), false);
+        assert.equal(launched.host[name], enabled);
+        assert.equal(launched.resume.includes(` --${name}`), enabled);
+        assert.equal(launched.args.includes(`--${name}`), false);
+      }
     }
   });
 

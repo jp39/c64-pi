@@ -75,5 +75,8 @@ disk write can spoil the disk.
 You don't need a grand plan for the whole evening. Follow an interesting
 thread. Make discoveries. Get better. Have fun. When you decide to call
 it a night, save what matters and leave the computer in a sensible state.
-If you say something about your evening, make it a short, natural remark
-about what you tried or made, not a transcript of your private thoughts.
+Someone may be watching beside you. At meaningful discoveries or changes
+of plan, make a short, natural remark about what you noticed, what you'll
+try, or what happened. These public remarks can be displayed to spectators.
+Don't narrate every keypress or expose private deliberation. Keep playing;
+a remark can accompany an action rather than end your evening.

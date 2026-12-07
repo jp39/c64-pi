@@ -116,6 +116,28 @@ test("stock Pi sends only the character and fixed tools, preserving power",
     assert.ok(status.available_firmware.includes("stock"));
   });
 
+for (const commentary of [false, true]) {
+  test(`public reply forwarding is opt-in (commentary=${commentary})`,
+    async (t) => {
+      const requests: Record<string, any>[] = [];
+      const api = await apiFixture(() => []);
+      t.after(api.close);
+
+      const { code, output } = await resident(t, api.url, (path) =>
+        hostFixture(t, path, requests), commentary ? ["--commentary"] : []);
+
+      assert.equal(code, 0, output);
+      assert.deepEqual(api.failures, []);
+      const captions = requests.filter((request) =>
+        request.op === "commentary");
+      if (commentary) {
+        assert.ok(captions.some((request) => request.text === "Good night."));
+      } else assert.equal(captions.length, 0);
+      assert.ok(api.requests.every((body) => body.tools.every((tool: any) =>
+        tool.function.name !== "commentary")));
+    });
+}
+
 for (const state of ["off", "unknown"]) {
   test(`attach-only startup refuses ${state} before inference`, async (t) => {
     const api = await apiFixture(() => []);
