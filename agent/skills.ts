@@ -5,6 +5,11 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const bundledSkills = {
+  "microtown-bbs": {
+    title: "Microtown BBS connection",
+    description: "Dial microtownbbs.com:6400 with CCGMS at 1200 baud. " +
+      "PETSCII setup, operator-assisted login, slow input, and navigation.",
+  },
   "sid-wizard": {
     title: "SID-Wizard 1.9 music creation",
     description: "Compose, arrange, rehearse, and save three-voice SID " +

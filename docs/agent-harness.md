@@ -324,9 +324,15 @@ Sources:
 
 The resident advertises a small fixed skill catalog alongside the character
 prompt, including custom character files. Before a matching task, it is
-instructed to call `read_skill({skill_id: "sid-wizard"})` for the bundled
-[SID-Wizard music workflow](../agent/skills/sid-wizard/SKILL.md). The full
-instructions arrive as an ordinary tool result, not an always-loaded prompt
+instructed to call `read_skill` with the matching fixed ID:
+
+- `sid-wizard`: [SID-Wizard music workflow](
+  ../agent/skills/sid-wizard/SKILL.md).
+- `microtown-bbs`: [Microtown BBS connection workflow](
+  ../agent/skills/microtown-bbs/SKILL.md), including CCGMS settings, slow
+  input, and operator-assisted login. Credentials are not bundled.
+
+The full instructions arrive as an ordinary tool result, not a loaded prompt
 or hidden session state. After compaction, the model can read them again.
 
 This is not Pi skill discovery: `--no-skills` remains enabled. There is no

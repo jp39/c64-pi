@@ -12,8 +12,9 @@ async function temporary(t: TestContext) {
   return root;
 }
 
-test("bundled catalog routes music tasks without exposing paths", async () => {
-  assert.deepEqual(Object.keys(bundledSkills), ["sid-wizard"]);
+test("bundled catalog routes tasks without exposing paths", async () => {
+  assert.deepEqual(Object.keys(bundledSkills),
+    ["microtown-bbs", "sid-wizard"]);
   assert.match(skillCatalog, /Before a matching task, use read_skill/);
   assert.match(skillCatalog, /sid-wizard:.*SID-Wizard/);
   assert.ok(!skillCatalog.includes(import.meta.dirname));
@@ -24,6 +25,19 @@ test("bundled catalog routes music tasks without exposing paths", async () => {
   assert.match(result.text, /# SID-Wizard music creation/);
   assert.match(result.text, /Pattern Size is compressed byte usage/);
   assert.match(result.text, /FF.*followed by.*00/);
+  assert.ok(Buffer.byteLength(result.text) <= 32 * 1024);
+});
+
+test("Microtown skill loads the connection and input workflow", async () => {
+  assert.match(skillCatalog, /microtown-bbs:.*Microtown BBS/);
+
+  const result = await new BundledSkills().read("microtown-bbs");
+
+  assert.equal(result.skill_id, "microtown-bbs");
+  assert.match(result.text, /ATDTmicrotownbbs\.com:6400/);
+  assert.match(result.text, /Baud Rate: \*\*1200\*\*/);
+  assert.match(result.text, /duration_ms:100/);
+  assert.match(result.text, /Credentials are deliberately not bundled/);
   assert.ok(Buffer.byteLength(result.text) <= 32 * 1024);
 });
 
