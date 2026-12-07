@@ -126,8 +126,9 @@ provider keys and `PI_*`/`C64_*` runtime variables before starting Pi.
 cache warming.
 
 A final `context_with_system` projection supplies exactly the character
-prompt, bundled skill catalog, and fixed C64 declarations, removing Pi's
-appended coding/working-directory context. Session start rejects a cwd or
+prompt (with selected additions), bundled skill catalog, and fixed C64
+declarations, removing Pi's appended coding/working-directory context.
+Session start rejects a cwd or
 persistent session outside the profile and scans resumed history for
 non-C64 tool calls. `/new` and
 `/resume` re-run these checks. Stock Pi operator features such as `!` remain
@@ -148,16 +149,27 @@ Prompt selection, in order:
 2. The resident directory's `SYSTEM.md`, if present.
 3. The packaged garage story.
 
-A custom file replaces the story completely. After selecting the story,
-the resident appends `SYSTEM_APPEND.md` from its config directory if present,
-including when `--system-prompt` selects an external story. The bundled
-skill catalog follows both. No working-directory files are discovered.
+A custom file replaces the story completely. The final prompt order is:
+
+1. The selected character story.
+2. Bundled [modem guidance](../agent/prompts/modem.md), only when the
+   launcher receives `--modem`. This also applies to custom stories; the
+   default garage story contains no modem instructions of its own.
+3. `SYSTEM_APPEND.md` from the resident config directory, if present.
+4. The bundled skill catalog.
+
+No working-directory files are discovered. The modem guidance is selected
+by the launch flag, not by inspecting disks or an already-running host.
+Attaching to a modem-equipped host without `--modem` does not load it.
+Private append instructions are independent of this flag and still load
+without it; keep any BBS credentials there, not in the bundled modem file.
 
 Each file must be nonempty UTF-8 and at most 64 KiB. A missing append file
-is fine; an invalid or unreadable one stops startup rather than silently
-omitting instructions. Both files reload at session start and `/reload`.
-Editing either file does not grant new capabilities; tool restrictions
-remain enforced in code.
+is fine; an invalid or unreadable selected file stops startup rather than
+silently omitting instructions. Selected files reload at session start and
+`/reload`; changing the modem selection requires relaunching with or without
+`--modem`. Editing prompt files does not grant new capabilities; tool
+restrictions remain enforced in code.
 
 ```bash
 ./scripts/c64-pi --model openai/MODEL_ID \

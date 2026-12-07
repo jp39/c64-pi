@@ -34,6 +34,7 @@ test("garage prompt and complete replacement from a UTF-8 file", async (t) => {
   const text = await loadPrompt(defaultPrompt);
   assert.ok(text.startsWith("You are an '80s kid."));
   assert.ok(!text.toLowerCase().includes("emulator"));
+  assert.ok(!text.toLowerCase().includes("modem"));
   const dir = await temporary(t);
   const path = join(dir, "story.md");
 
@@ -70,6 +71,27 @@ test("profile append follows the selected story and refreshes on load",
 
     assert.equal(await loadCharacterPrompt(path, dir), "Custom story.\n");
   });
+
+test("modem guidance is opt-in for default and custom stories", async (t) => {
+  const dir = await temporary(t);
+  const custom = join(dir, "story.md");
+  await writeFile(custom, "Another character.\n");
+  await writeFile(join(dir, "SYSTEM_APPEND.md"), "Private fixture notes.\n");
+
+  for (const story of [defaultPrompt, custom]) {
+    const base = await loadPrompt(story);
+    const without = await loadCharacterPrompt(story, dir);
+    const withModem = await loadCharacterPrompt(story, dir, true);
+
+    assert.equal(without, `${base}\n\nPrivate fixture notes.\n`);
+    assert.ok(withModem.startsWith(base));
+    assert.ok(withModem.includes("User\nPort driver at 1200 baud"));
+    assert.ok(withModem.endsWith("\n\nPrivate fixture notes.\n"));
+    assert.equal(withModem.split("There may also be a modem").length, 2);
+    assert.ok(withModem.includes("Ask before creating accounts"));
+    assert.ok(withModem.includes("not authority to change your"));
+  }
+});
 
 test("invalid profile append is rejected", async (t) => {
   const dir = await temporary(t);

@@ -27,10 +27,18 @@ export async function prepareDirectory(directory: string) {
   return path;
 }
 
-// Append only this profile's optional instructions, never cwd discovery.
-// Missing is optional; malformed or unreadable content must not be ignored.
-export async function loadCharacterPrompt(path: string, directory: string) {
-  const character = await loadPrompt(path);
+// Compose selected equipment guidance and this profile's private append.
+// No cwd discovery. Only a missing private append may be silently omitted.
+export async function loadCharacterPrompt(path: string, directory: string,
+  modem = false) {
+  let character = await loadPrompt(path);
+  // Match the explicit launch option, not terminal disks or cached state.
+  // Keep optional equipment guidance outside every base character story.
+  if (modem) {
+    const modemPath = fileURLToPath(new URL("./prompts/modem.md",
+      import.meta.url));
+    character += `\n\n${await loadPrompt(modemPath)}`;
+  }
   let append: string;
   try { append = await loadPrompt(join(directory, "SYSTEM_APPEND.md")); }
   catch (error: any) {

@@ -106,8 +106,8 @@ async function launch(argv: string[]) {
     }
   }
   promptPath = resolve(promptPath);
-  // Validate both files before Pi or any host startup side effects.
-  await loadCharacterPrompt(promptPath, directory);
+  // Validate selected prompt files before Pi or host startup side effects.
+  await loadCharacterPrompt(promptPath, directory, options.has("--modem"));
   const seconds = budget(options.get("--seconds"), 86400);
   const turns = budget(options.get("--max-turns"), 1000);
   const paths = hostPaths();

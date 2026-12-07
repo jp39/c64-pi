@@ -149,6 +149,33 @@ test("profile append reaches inference without paths or terminal disclosure",
     assert.ok(!output.includes(append.trim()));
   });
 
+for (const modem of [false, true]) {
+  test(`modem prompt follows the launch flag (modem=${modem})`, async (t) => {
+    const append = "Private fixture notes.\n";
+    const api = await apiFixture(() => []);
+    t.after(api.close);
+
+    const { code, output, prompt } = await resident(t, api.url,
+      undefined, modem ? ["--modem"] : [], append);
+
+    assert.equal(code, 0, output);
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, 1);
+    const body = api.requests[0];
+    const systems = body.messages.filter((m: any) => m.role === "system");
+    assert.equal(systems.length, 1);
+    const guidance = modem ? "\n\n" + await readFile(
+      join(root, "agent/prompts/modem.md"), "utf8") : "";
+    assert.equal(systems[0].content,
+      `${prompt}${guidance}\n\n${append}\n\n${skillCatalog}`);
+    assert.equal(systems[0].content.includes("There may also be a modem"),
+      modem);
+    assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
+      toolNames);
+    assert.ok(!output.includes("There may also be a modem"));
+  });
+}
+
 test("invalid profile append stops before inference", async (t) => {
   const api = await apiFixture(() => []);
   t.after(api.close);

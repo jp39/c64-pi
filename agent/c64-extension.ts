@@ -31,8 +31,8 @@ export default function c64Extension(pi: ExtensionAPI) {
   const store = join(directory, "sessions");
   const controller = new Controller(process.env.C64_HOST_SOCKET ?? "");
   const shelf = new Bookshelf(process.env.C64_MANUAL_DIR ?? "");
-  const power = new HostPower(controller,
-    JSON.parse(process.env.C64_HOST_OPTIONS ?? "{}"));
+  const hostOptions = JSON.parse(process.env.C64_HOST_OPTIONS ?? "{}");
+  const power = new HostPower(controller, hostOptions);
   const verbose = process.env.C64_VERBOSE === "1";
   let commentary: Commentary | undefined;
   let prompt = "";
@@ -108,7 +108,8 @@ export default function c64Extension(pi: ExtensionAPI) {
         }
       }
       const character = await loadCharacterPrompt(
-        process.env.C64_SYSTEM_PROMPT ?? "", directory);
+        process.env.C64_SYSTEM_PROMPT ?? "", directory,
+        hostOptions.modem === true);
       prompt = `${character}\n\n${skillCatalog}`;
       commentary?.close();
       commentary = process.env.C64_COMMENTARY === "1" ?
