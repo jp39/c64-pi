@@ -3,7 +3,7 @@ name: sid-wizard
 description: >-
   Compose, arrange, rehearse, and save three-voice C64 music in SID-Wizard.
   Use when asked to create SID music or operate SID-Wizard. Start with
-  its bookshelf manual, then apply resident-specific physical input,
+  its bookshelf manual, then apply native C64 key input,
   safe composition workflow, and save/reload verification.
 license: MIT
 ---
@@ -16,9 +16,8 @@ The official reference is the bookshelf book with manual ID `sid-wizard`,
 **SID-Wizard C64 User Manual**. Read it before operating the tracker:
 
 1. Use `list_manuals` to confirm availability and edition. The book is the
-   short revised text manual headed 1.9, supplied in the operator's 1.97
-   sources/examples package. These instructions target the single-SID
-   native C64 editor, not the standalone PC/TUI port.
+   short revised text manual headed 1.9. These instructions target the
+   single-SID C64 editor.
 2. Use `search_manual` with `manual_id: "sid-wizard"` to locate the relevant
    section, then `read_manual` with the returned transcription line number.
    For example, search for `User Interface` and `Keyboard-layout` before
@@ -38,9 +37,9 @@ live help rather than guessing from remembered PC mappings.
 Use this skill as workflow guidance, not evidence of the current machine
 state. Observe before acting. Preserve existing music and saved disks.
 
-## Physical-input rules for this resident
+## Native C64 key input
 
-Translate the manual's **C64 keys**, not its VICE PC keyboard equivalents:
+Use the manual's **C64 keys** directly:
 
 - CONTROL / native TAB = `ctrl`; Shift+TAB = `shift` + `ctrl`.
   Do not send a `tab` alias.
@@ -50,9 +49,8 @@ Translate the manual's **C64 keys**, not its VICE PC keyboard equivalents:
   DEL = `delete`.
 - F1 through F8 have direct `f1` through `f8` aliases. Use them instead of
   constructing shifted function-key combinations unnecessarily.
-- Do not translate the manual's VICE PC mappings a second time. The host
-  PC's Control often maps to C= in VICE, but the resident's `ctrl` alias
-  is the actual C64 CONTROL key.
+- `ctrl` is the C64 CONTROL key. Keep it distinct from `commodore`;
+  substituting one for the other changes the shortcut.
 - Example: `keys({down:["commodore","c"],duration_ms:70})` sends C=+C.
   `keys({down:["f6"],duration_ms:70})` sends F6 directly.
 
@@ -74,8 +72,8 @@ infer a cursor's location from text alone if colors carry that information.
    keep it running. Otherwise load it from its catalog software disk using
    the visible directory. Do not assume a disk ID or program filename.
 2. Identify a writable work disk before saving. Software disks are
-   protected. Select disks by catalog ID, never by a host path. Wait for
-   drive activity to finish before changing disks.
+   protected. Select disks by their IDs from `list_disks`. Wait for drive
+   activity to finish before changing disks.
 3. Get one instrument and a short phrase working, play it, change a note,
    and save a first checkpoint. Do not spend the whole session building
    six instruments before establishing a playable, saveable phrase.
@@ -118,16 +116,3 @@ into a genuinely unused pattern before making an independent variation.
   playback is running, not that it sounds good. Use actual audio when
   available. Otherwise describe observable notes/timing/settings without
   claiming to have heard or judged the mix.
-
-## Provenance and operator installation note
-
-Workflow anecdotes come from the December 7, 2026 resident composition
-session for "Midnight Garage". Shortcut and hexadecimal references belong
-in the official bookshelf manual, not a second reference in this skill.
-No raw transcript, screenshots, credentials, or private reasoning belong
-here. Do not copy the full historical manual into project assets.
-
-The c64-pi resident advertises this bundled skill in its system catalog.
-Use `read_skill` with `skill_id: "sid-wizard"` to load it on demand. Pi
-skill discovery stays disabled; no generic filesystem or shell access is
-needed. Bundled skills provide knowledge, not additional capabilities.

@@ -2,30 +2,26 @@
 name: microtown-bbs
 description: >-
   Connect to Microtown BBS at microtownbbs.com:6400 using CCGMS on the
-  resident C64. Use for dialing, PETSCII setup, login troubleshooting,
+  C64. Use for dialing, PETSCII setup, login troubleshooting,
   or navigating Microtown. Covers 1200-baud settings and slow input.
 license: MIT
 ---
 
 # Connect to Microtown BBS
 
-Use the resident's C64 screen and controls, not a host telnet client or
-shell. These steps summarize a successful December 7, 2026 connection
-with CCGMS Future 0.2 and Online 64 CGBBS. Observe the current machine
-before acting; this skill is not evidence that it is still connected.
+Use the C64 screen and controls. These steps were verified with CCGMS
+Future 0.2 and Online 64 CGBBS. Observe the current machine before acting;
+this skill is not evidence that it is still connected.
 
 ## Check the machine and load CCGMS
 
 1. Use `power_status` and `observe({text:true})`. Preserve a running
    terminal or BBS session instead of resetting it or dialing over it.
    If another application has unsaved work, ask before replacing it.
-2. The operator must have launched the host with `--modem`. This skill
-   does not grant shell access or change host launch options. If the modem
-   is unavailable, report the prerequisite rather than cycling power.
-3. If at BASIC, use `list_disks` to locate the CCGMS software disk and
-   `insert_disk` with its current catalog ID and `readonly:true`. Never
-   use a host path, assume a historical disk ID, or save over software.
-4. Check the directory. With JiffyDOS, `type({text:"@$\n"})` lists it.
+2. If at BASIC, use `list_disks` to locate the CCGMS software disk and
+   `insert_disk` with its current disk ID and `readonly:true`. Do not
+   assume a historical disk ID or save over software.
+3. Check the directory. With JiffyDOS, `type({text:"@$\n"})` lists it.
    With stock BASIC, use `LOAD"$",8` followed by `LIST`, separately.
    In the observed disk the program was `CCGMS`: send
    `type({text:'LOAD"CCGMS",8\n'})`, wait for `READY.`, then
@@ -39,7 +35,7 @@ In CCGMS, press F7 with a finite tap to open Dialer/Parameters. Verify:
 - Baud Rate: **1200**.
 - Duplex: **Full**.
 - Modem Type: **User Port 300-2400**.
-- Firmware: **Standard** (the terminal's modem setting, not host firmware).
+- Firmware: **Standard** in CCGMS's Dialer/Parameters menu.
 - Terminal: **PETSCII**.
 
 `B` cycles baud rates. The observed default was 2400; two separate taps
@@ -49,7 +45,9 @@ terminal modes; do not toggle it blindly if PETSCII is already active.
 
 At the disconnected terminal:
 
-1. Send `type({text:"AT\n"})` and check for `ok`.
+1. Send `type({text:"AT\n"})` and check for `ok`. If there is no reply,
+   recheck the terminal settings. If the modem still does not respond,
+   report that observation and ask for help; do not cycle power.
 2. Send `type({text:"ATDTmicrotownbbs.com:6400\n"})` once.
 3. Wait and observe for `connect 1200` and the Ultimate modem-layer
    welcome banner. This establishes transport, **not a completed BBS login**.
@@ -62,7 +60,7 @@ At the disconnected terminal:
    `New users type new` and `Name or Account #:`.
 
 If the remote banner includes `atz`, `ate0`, or `ats0=1`, those were
-received from the remote side in the successful transcript. They are not
+received from the remote side during a successful connection. They are not
 additional commands to send. Once connected, input goes to the BBS.
 Mixed case in the modem banner alone does not establish a baud mismatch.
 
@@ -70,11 +68,9 @@ Mixed case in the modem banner alone does not establish a baud mismatch.
 
 An account was created and successfully used in the observed session.
 Do not enter `new` again merely because you lack its login details.
-Credentials are deliberately not bundled: repository policy excludes them
-from model prompts and public logs, even for clear-text BBS transport.
-Ask the operator to enter the existing account number/name and password
-at the C64. Do not request that they paste the password into chat, read
-private transcripts for credentials, or repeat credentials in commentary.
+Credentials are deliberately not bundled. Ask the user to enter the
+existing account number/name and password at the C64. Do not request
+that they paste the password into chat or repeat it in commentary.
 
 For non-secret fields and menu commands, prefer individual finite key taps
 when fast `type` input loses characters:
@@ -93,7 +89,7 @@ when fast `type` input loses characters:
 - Respect the per-response tool batch limit (currently 32). Split longer
   non-secret fields into batches without dropping release gaps.
 
-After operator login, observe for `Accepted!!`, then
+After login, observe for `Accepted!!`, then
 `Online 64 CGBBS starting..`. Allow account information, notices, hints,
 and the complete main menu to arrive. Successful login is established by
 these screens, not by a modem `connect` response or password stars.
@@ -124,10 +120,3 @@ when requested, follow Leave Town and its confirmation, wait for the
 logoff message and `no carrier`, and preserve the terminal configuration.
 If disconnected after a failed login, verify command mode with `AT` before
 an explicitly authorized redial. Never silently retry a failed mutation.
-
-## Resident loading
-
-Use `read_skill({skill_id:"microtown-bbs"})` before a matching task and
-again if these instructions leave context. This is bundled knowledge,
-not extra tools or filesystem/network permission. No raw transcript,
-screenshots, account credentials, or private reasoning belong here.
