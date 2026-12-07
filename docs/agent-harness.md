@@ -279,6 +279,16 @@ limits downloads to 2 MiB per book and does not overwrite existing files.
 For a different shelf, pass the same directory to the script and to
 `./scripts/c64-pi --manual-dir DIR`.
 
+The optional **SID-Wizard C64 User Manual** uses the fixed ID
+`sid-wizard`. Copy `SID-Wizard-C64-UserManual.txt` from the operator's
+`SID-Wizard-1.97-sources-examples` package to
+`assets/bookshelf/sid-wizard.txt` (or `DIR/sid-wizard.txt` with
+`--manual-dir DIR`). Preserve the original text and author credit. Its
+heading says 1.9; this is the short revised C64 text manual, not a PDF
+transcription. It remains ignored reference material under its own terms,
+not project MIT content. Restart the resident to pick up the new manual
+ID; no emulator restart is needed.
+
 `assets/bookshelf/*.txt` is the active bookshelf, not a per-session copy.
 Pi's isolated `work/` directory does not contain another copy. Manual files
 under OS temporary `c64-pi-*/manuals/` are synthetic integration-test fixtures,

@@ -25,6 +25,14 @@ export const sources = {
     edition: "STYLE web docs; C64 editor and TMPx syntax superset; " +
       "read portability limits; key symbols normalized",
   },
+  "sid-wizard": {
+    title: "SID-Wizard C64 User Manual",
+    source: "SID-Wizard-1.97-sources-examples/" +
+      "SID-Wizard-C64-UserManual.txt",
+    scan: null,
+    edition: "Short revised C64 text manual; heading version 1.9; " +
+      "from the operator-provided 1.97 sources/examples package",
+  },
   jiffydos: {
     title: "JiffyDOS User's Manual",
     // The publisher requests links to the main page, not PDF rehosting.
