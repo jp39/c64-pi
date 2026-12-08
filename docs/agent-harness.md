@@ -19,7 +19,8 @@ run `npm ci` once, then launch the resident:
 ```
 
 In Pi, use `/login` to sign in and `/model` to choose a model that supports
-images and function tools. Then enter a task.
+images and function tools. Then enter a task or select a scenario such as
+`/explore` or `/compose`.
 
 Before opening Pi, the launcher checks the C64 at the XDG state socket,
 normally `~/.local/state/c64-resident/host.sock`.
@@ -119,8 +120,10 @@ A different directory is only part of the separation. `scripts/c64-pi`
 starts Pi with `--no-approve --no-context-files --no-extensions --no-mcp
 --no-skills --no-prompt-templates --no-themes --no-builtin-tools`, one
 explicit `--extension`, the C64 `--tools` allowlist, and an explicit
-`--session-dir`. Only the bundled `agent/themes/c64.json` is loaded via
-`--theme`; theme discovery stays off. `agent/launch.ts` strips inherited
+`--session-dir`. The bundled `agent/scenarios/` templates are explicitly
+loaded via `--prompt-template`; prompt discovery stays off. Only the
+bundled `agent/themes/c64.json` is loaded via `--theme`; theme discovery
+stays off. `agent/launch.ts` strips inherited
 provider keys and `PI_*`/`C64_*` runtime variables before starting Pi.
 `settings.json` pins no resource packages, no automatic retries, and no
 cache warming.
@@ -140,8 +143,9 @@ This is configuration/capability isolation, not an OS sandbox.
 
 Default prompt: **`agent/prompts/garage.md`**. It starts with an '80s kid
 whose dad brought home a Commodore 64 and set it up in the garage. It is
-about curiosity, play, learning by doing, and making something worth
-showing a friend, not completing a benchmark or operating an emulator.
+about atmosphere and personality: curiosity, inventiveness, and a little
+mischief, not an assignment for the evening. The user chooses the activity
+through an ordinary request or an opt-in scenario.
 
 Prompt selection, in order:
 
@@ -152,11 +156,15 @@ Prompt selection, in order:
 A custom file replaces the story completely. The final prompt order is:
 
 1. The selected character story.
-2. Bundled [modem guidance](../agent/prompts/modem.md), only when the
+2. Bundled [standing operating guidance](../agent/prompts/operating.md),
+   including work preservation, screen verification, disk timing, and
+   occasional public remarks. These rules also apply to custom stories;
+   they do not choose a session activity.
+3. Bundled [modem guidance](../agent/prompts/modem.md), only when the
    launcher receives `--modem`. This also applies to custom stories; the
    default garage story contains no modem instructions of its own.
-3. `SYSTEM_APPEND.md` from the resident config directory, if present.
-4. The bundled skill catalog.
+4. `SYSTEM_APPEND.md` from the resident config directory, if present.
+5. The bundled skill catalog.
 
 No working-directory files are discovered. The modem guidance is selected
 by the launch flag, not by inspecting disks or an already-running host.
@@ -176,6 +184,47 @@ restrictions remain enforced in code.
   --system-prompt /path/to/my-story.md \
   --task 'Make a little space game worth showing a friend.'
 ```
+
+### Opt-in scenarios
+
+The bundled Markdown files in `agent/scenarios/` are stock Pi prompt
+templates. Type a command in the editor; its description appears in
+completion. The template expands into an ordinary user message, not a
+system instruction. No scenario is selected automatically, and a plain
+user request needs no scenario. Later requests can change the activity.
+
+| Command | Activity |
+|---|---|
+| `/explore [interest]` | Explore disks and give a game or application a try. |
+| `/puzzle [game or preference]` | Learn a puzzle game and work to solve it. |
+| `/compose [musical idea]` | Compose and save a chiptune with SID-Wizard. |
+| `/program-game [idea]` | Program, playtest, and save a small game. |
+| `/make-demo [idea]` | Create and refine a small audiovisual demo. |
+| `/bbs [board or interest]` | Explore an operator-approved online BBS. |
+
+Arguments are optional and can contain multiple words. For example:
+
+```text
+/compose a mysterious three-voice waltz
+/program-game a tiny lunar lander
+```
+
+You can also select a scenario at startup:
+
+```bash
+./scripts/c64-pi --task '/puzzle'
+./scripts/c64-pi --modem --task '/bbs'
+```
+
+`/bbs` requires `--modem`; the template cannot enable equipment. Without
+modem guidance, it asks for a relaunch instead of attempting a connection.
+A board suggestion is not authorization to dial it, and selecting the
+scenario does not authorize account creation, posting, or uploads.
+
+Only the bundled scenario directory is loaded. Templates from the coding
+profile, resident profile, or working directory are not discovered.
+`/reload` refreshes the bundled templates as well as the selected prompt
+files. Scenarios do not change tools or permissions.
 
 ### Private Microtown login details
 
@@ -504,11 +553,11 @@ The default host does not load Cairo. UTF-8 glyph coverage depends on the
 installed font; this is plain text, not Markdown or a complex-script layout
 engine. Very small windows hide the card instead of covering the picture.
 
-The default character prompt encourages brief remarks at discoveries and
-changes of plan, not narration of every input. Custom prompts remain
-replacements; add similar guidance there if wanted. The overlay never
-shows thinking, tool arguments/results, provider payloads, or operator
-prompts. Pi's thinking settings still affect only the operator terminal.
+The standing operating guidance encourages brief remarks at discoveries
+and changes of plan, not narration of every input. It applies to custom
+characters too; the persona supplies their voice. The overlay never shows
+thinking, tool arguments/results, provider payloads, or operator prompts.
+Pi's thinking settings still affect only the operator terminal.
 
 This is SDL presentation only. Host screenshots, visual history, and
 screen-text observations remain C64-only; OBS window capture includes the

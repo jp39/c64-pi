@@ -11,6 +11,9 @@ import { join, resolve } from "node:path";
 import { apiFixture, type Call } from "./fixture.ts";
 import { maxToolCalls } from "../tools.ts";
 import { skillCatalog } from "../skills.ts";
+import { loadPrompt, operatingPrompt } from "../profile.ts";
+
+const operating = await loadPrompt(operatingPrompt);
 
 const root = resolve(import.meta.dirname, "../..");
 const toolNames = ["power_on", "power_off", "power_status", "observe",
@@ -57,7 +60,7 @@ async function resident(t: TestContext, url: string,
   try {
     const [code, signal] = await once(child, "close");
     assert.equal(signal, null, output);
-    return { code, output, prompt, directory };
+    return { code, output, prompt: `${prompt}\n\n${operating}`, directory };
   } finally {
     clearTimeout(timer);
     kill();
@@ -103,6 +106,10 @@ test("stock Pi sends the character, skill catalog, and fixed tools",
       assert.equal(systems.length, 1);
       assert.equal(systems[0].content, `${prompt}\n\n${skillCatalog}`);
       assert.ok(!systems[0].content.includes("# SID-Wizard music creation"));
+      const users = body.messages.filter((m: any) => m.role === "user");
+      assert.equal(users.length, 1);
+      assert.deepEqual(users[0].content,
+        [{ type: "text", text: "Check the power state." }]);
       assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
         toolNames);
       for (const tool of body.tools) {
@@ -125,6 +132,73 @@ test("stock Pi sends the character, skill catalog, and fixed tools",
     assert.equal(Object.hasOwn(status, "default_firmware"), false);
     assert.ok(status.available_firmware.includes("stock"));
   });
+
+// Templates are user requests, not persistent additions to the system.
+for (const name of ["explore", "puzzle", "compose", "program-game",
+  "make-demo", "bbs"]) {
+  test(`bundled /${name} expands as a user message with discovery off`,
+    async (t) => {
+      const api = await apiFixture(() => []);
+      t.after(api.close);
+      const preference = "fixture evening idea";
+      const prepare = async (socket: string) => {
+        // A profile template must not shadow the explicit bundled one.
+        const profile = join(socket, "..", "profile");
+        await mkdir(join(profile, "prompts"), {
+          recursive: true, mode: 0o700,
+        });
+        await writeFile(join(profile, "prompts", `${name}.md`),
+          "Unwanted profile scenario.");
+        await hostFixture(t, socket, []);
+      };
+
+      const { code, output, prompt, directory } = await resident(t, api.url,
+        prepare, ["--task", `/${name} ${preference}`]);
+
+      assert.equal(code, 0, output);
+      assert.deepEqual(api.failures, []);
+      assert.equal(api.requests.length, 1);
+      const body = api.requests[0];
+      const systems = body.messages.filter((m: any) => m.role === "system");
+      assert.equal(systems.length, 1);
+      assert.equal(systems[0].content, `${prompt}\n\n${skillCatalog}`);
+      const users = body.messages.filter((m: any) => m.role === "user");
+      assert.equal(users.length, 1);
+      assert.equal(users[0].content.length, 1);
+      assert.equal(users[0].content[0].type, "text");
+      const text = users[0].content[0].text;
+      assert.match(text, /^Spend this evening/);
+      assert.ok(text.includes(preference));
+      assert.ok(!text.includes("${@:-"));
+      assert.ok(!text.includes("Unwanted profile scenario"));
+      assert.ok(!JSON.stringify(body).includes(directory));
+      assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
+        toolNames);
+      if (name === "bbs") {
+        assert.match(text, /stop and ask.*relaunch with/s);
+        assert.ok(!systems[0].content.includes("A modem is connected"));
+      }
+    });
+}
+
+test("BBS scenario defaults expand with modem guidance enabled", async (t) => {
+  const api = await apiFixture(() => []);
+  t.after(api.close);
+
+  const { code, output } = await resident(t, api.url, undefined,
+    ["--modem", "--task", "/bbs"]);
+
+  assert.equal(code, 0, output);
+  assert.deepEqual(api.failures, []);
+  assert.equal(api.requests.length, 1);
+  const messages = api.requests[0].messages;
+  const system = messages.find((m: any) => m.role === "system");
+  const user = messages.find((m: any) => m.role === "user");
+  assert.match(system.content, /A modem is connected/);
+  assert.match(user.content[0].text,
+    /Board or interest: Ask which board to visit or what to look for\./);
+  assert.ok(!user.content[0].text.includes("${@:-"));
+});
 
 test("profile append reaches inference without paths or terminal disclosure",
   async (t) => {

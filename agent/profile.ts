@@ -11,6 +11,10 @@ export const defaultPrompt = fileURLToPath(
   new URL("./prompts/garage.md", import.meta.url),
 );
 
+export const operatingPrompt = fileURLToPath(
+  new URL("./prompts/operating.md", import.meta.url),
+);
+
 export async function prepareDirectory(directory: string) {
   const path = resolve(directory);
   if (path === join(homedir(), ".pi/agent")) {
@@ -27,11 +31,12 @@ export async function prepareDirectory(directory: string) {
   return path;
 }
 
-// Compose selected equipment guidance and this profile's private append.
+// Compose standing rules, selected equipment, and the private append.
 // No cwd discovery. Only a missing private append may be silently omitted.
 export async function loadCharacterPrompt(path: string, directory: string,
   modem = false) {
-  let character = await loadPrompt(path);
+  let character = `${await loadPrompt(path)}\n\n` +
+    await loadPrompt(operatingPrompt);
   // Match the explicit launch option, not terminal disks or cached state.
   // Keep optional equipment guidance outside every base character story.
   if (modem) {

@@ -6,9 +6,11 @@ import { join } from "node:path";
 import { Controller, type Metadata } from "../controller.ts";
 import { Bookshelf } from "../manuals.ts";
 import { createTools } from "../tools.ts";
-import { defaultPrompt, loadCharacterPrompt, loadPrompt }
+import { defaultPrompt, operatingPrompt, loadCharacterPrompt, loadPrompt }
   from "../profile.ts";
 import { png } from "./fixture.ts";
+
+const operating = await loadPrompt(operatingPrompt);
 
 class FakeController extends Controller {
   actions: string[] = [];
@@ -30,7 +32,7 @@ async function temporary(t: any) {
   return dir;
 }
 
-test("garage prompt and complete replacement from a UTF-8 file", async (t) => {
+test("garage persona and replacement from a UTF-8 file", async (t) => {
   const text = await loadPrompt(defaultPrompt);
   assert.ok(text.startsWith("You are an '80s kid."));
   assert.ok(!text.toLowerCase().includes("emulator"));
@@ -54,22 +56,25 @@ test("profile append follows the selected story and refreshes on load",
     const append = join(dir, "SYSTEM_APPEND.md");
     await writeFile(path, "Custom story.\n");
 
-    assert.equal(await loadCharacterPrompt(path, dir), "Custom story.\n");
+    assert.equal(await loadCharacterPrompt(path, dir),
+      `Custom story.\n\n\n${operating}`);
     await writeFile(append, "Extra instructions.\n");
 
     for (const story of [defaultPrompt, path]) {
       assert.equal(await loadCharacterPrompt(story, dir),
-        `${await loadPrompt(story)}\n\nExtra instructions.\n`);
+        `${await loadPrompt(story)}\n\n${operating}` +
+        "\n\nExtra instructions.\n");
     }
 
     await writeFile(append, "Updated instructions.\n");
 
     assert.equal(await loadCharacterPrompt(path, dir),
-      "Custom story.\n\n\nUpdated instructions.\n");
+      `Custom story.\n\n\n${operating}\n\nUpdated instructions.\n`);
 
     await rm(append);
 
-    assert.equal(await loadCharacterPrompt(path, dir), "Custom story.\n");
+    assert.equal(await loadCharacterPrompt(path, dir),
+      `Custom story.\n\n\n${operating}`);
   });
 
 test("modem guidance is opt-in for default and custom stories", async (t) => {
@@ -79,7 +84,7 @@ test("modem guidance is opt-in for default and custom stories", async (t) => {
   await writeFile(join(dir, "SYSTEM_APPEND.md"), "Private fixture notes.\n");
 
   for (const story of [defaultPrompt, custom]) {
-    const base = await loadPrompt(story);
+    const base = `${await loadPrompt(story)}\n\n${operating}`;
     const without = await loadCharacterPrompt(story, dir);
     const withModem = await loadCharacterPrompt(story, dir, true);
 

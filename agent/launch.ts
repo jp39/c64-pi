@@ -217,11 +217,12 @@ async function launch(argv: string[]) {
       `${host.started ? "started" : "attached"}.`);
     console.error(`System prompt: ${promptPath}`);
   }
-  // Keep discovery off; load only the bundled, declarative palette.
+  // Keep discovery off; explicitly load bundled scenarios and palette.
   const theme = join(root, "agent/themes/c64.json");
   const restrictions = ["--agent-dir", directory, "--session-dir",
     join(directory, "sessions"), "--no-approve", "--no-context-files",
     "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates",
+    "--prompt-template", join(root, "agent/scenarios"),
     "--no-themes", "--theme", theme, "--no-builtin-tools",
     "--extension", extension,
     "--system-prompt", promptPath, "--tools", names.join(",")];
