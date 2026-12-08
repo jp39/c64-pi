@@ -33,6 +33,12 @@ export const sources = {
     edition: "Short revised C64 text manual; heading version 1.9; " +
       "from the operator-provided 1.97 sources/examples package",
   },
+  "bbs-directory": {
+    title: "Commodore BBS Directory",
+    source: "https://www.c64bbslist.com/", scan: null,
+    edition: "Dated local snapshot of the C64 BBS List spreadsheet; " +
+      "source verification dates/statuses are not live connection checks",
+  },
   jiffydos: {
     title: "JiffyDOS User's Manual",
     // The publisher requests links to the main page, not PDF rehosting.

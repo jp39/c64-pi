@@ -156,6 +156,23 @@ test("bookshelf: literal search, ranges, bounded excerpts, no symlinks",
     assert.equal((await shelf.read("turbo-macro-pro", 1, 3)).text,
       tmpText.trimEnd());
 
+    // Directories use the same fixed IDs and bounded shelf interface.
+    const directoryText = "Commodore BBS Directory\n" +
+      "Fixture BBS\nAddress: fixture.example:6400\n" +
+      "LAST VERIFIED: No Answer\n";
+    await writeFile(shelf.filename("bbs-directory"), directoryText);
+    const directory = (await shelf.list()).find((book) =>
+      book.id === "bbs-directory");
+
+    assert.equal(directory?.available, true);
+    assert.equal(directory?.title, "Commodore BBS Directory");
+    assert.equal(directory?.source, "https://www.c64bbslist.com/");
+    assert.match(directory!.edition, /not live connection checks/);
+    assert.equal((await shelf.search("bbs-directory", "fixture bbs"))
+      .matches[0].line, 2);
+    assert.equal((await shelf.read("bbs-directory", 2, 3)).text,
+      directoryText.trimEnd().split("\n").slice(1).join("\n"));
+
     // A fresh shelf must bound actual content, not just the line count.
     await writeFile(shelf.filename("users-guide"), "X".repeat(12001));
     const excerpt = await new Bookshelf(dir).read("users-guide");

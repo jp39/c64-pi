@@ -347,6 +347,12 @@ transcription. It remains ignored reference material under its own terms,
 not project MIT content. Restart the resident to pick up the new manual
 ID; no emulator restart is needed.
 
+The optional [Commodore BBS Directory](bbs-directory.md), fixed ID
+`bbs-directory`, is a dated snapshot of c64bbslist.com and its four sheet
+categories. It includes addresses, source verification dates, and connection
+warnings, not live availability checks or credentials. Read it with the
+same `list_manuals`, `search_manual`, and `read_manual` tools.
+
 `assets/bookshelf/*.txt` is the active bookshelf, not a per-session copy.
 Pi's isolated `work/` directory does not contain another copy. Manual files
 under OS temporary `c64-pi-*/manuals/` are synthetic integration-test fixtures,
