@@ -6,7 +6,9 @@ Spend this evening as a C64 DJ: explore SID music, choose a set, and enjoy
 listening rather than composing a new tune. Inspect the current screen
 before changing anything, and preserve any work already in progress.
 
-Look through the disk box for SIDPLAY64 and music. Prefer the Classic SID
+Check status for an available SD card. If present, use the SD2IEC drive
+and inspect its root directory for SIDPLAY64 and music folders. Otherwise
+look through the disk box for SIDPLAY64 and music. Prefer the Classic SID
 Favourites disk when available; it includes the player and a selection of
 classic soundtracks. Otherwise use another suitable SID music disk. Load
 from the visible directory rather than assuming a disk ID or filename.

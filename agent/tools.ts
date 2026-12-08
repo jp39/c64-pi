@@ -265,15 +265,28 @@ export function createTools(controller: Controller, shelf: Bookshelf,
           "not its C64 directory name or a filename. Empty erases the text.",
       }) }),
     (args, signal) => control("label_disk", args, signal), true);
-  add("insert_disk", "Insert a disk from the disk box. Software is always " +
-    "write-protected, even with readonly:false. Storage disks are writable " +
-    "unless readonly:true; saves persist across sessions. A storage disk " +
-    "starts blank when first inserted; existing saves are never replaced.",
+  add("select_drive", "Replace the equipment at device 8 without resetting " +
+    "the C64: choose the 1541 floppy drive or the read-only SD2IEC card " +
+    "drive. Check status for sd2iec_available first. Switch while idle, " +
+    "preferably at BASIC, not during loading or saving. Software may need " +
+    "restarting to recognize the replacement. RAM is not cleared, and the " +
+    "drives remember their media/eject state. SD2IEC starts at card root; " +
+    "browse directories through C64 commands. Standard IEC and JiffyDOS " +
+    "are supported; other fastloaders and arbitrary 1541 code are not.",
+    object({ drive: T.Union([T.Literal("1541"), T.Literal("sd2iec")]) }),
+    (args, signal) => control("select_drive", args, signal), true);
+  add("insert_disk", "Insert catalog media into the selected drive: D64 " +
+    "floppies use the 1541; IMG SD cards use SD2IEC. Use select_drive " +
+    "first if needed. No host paths. Software and SD cards are always " +
+    "write-protected, even with readonly:false. Storage D64s are writable " +
+    "unless readonly:true; saves persist. A storage floppy starts blank " +
+    "on first insertion; existing saves are never replaced.",
     object({ disk_id: T.String({ pattern: "^[0-9a-f]{64}$" }),
       readonly: T.Optional(T.Boolean()) }),
     (args, signal) => control("insert_disk", args, signal), true);
   for (const [op, description] of [
-    ["eject_disk", "Eject the disk; don't interrupt a write."],
+    ["eject_disk", "Eject the selected drive\'s floppy or SD card. " +
+      "Don\'t interrupt a write."],
     ["reset", "Reset the C64 as a last resort. Unsaved RAM is lost; " +
       "disk state is kept. Never interrupt a disk write. Allow time to " +
       "boot afterward; initial captures may be blank or unreadable."],

@@ -17,8 +17,8 @@ const operating = await loadPrompt(operatingPrompt);
 
 const root = resolve(import.meta.dirname, "../..");
 const toolNames = ["power_on", "power_off", "power_status", "observe",
-  "type", "keys", "joystick", "list_disks", "label_disk", "insert_disk",
-  "eject_disk",
+  "type", "keys", "joystick", "list_disks", "label_disk", "select_drive",
+  "insert_disk", "eject_disk",
   "reset", "status", "wait", "read_skill",
   "list_manuals", "search_manual", "read_manual"];
 
@@ -119,6 +119,10 @@ test("stock Pi sends the character, skill catalog, and fixed tools",
       const powerOn = body.tools.find((tool: any) =>
         tool.function.name === "power_on").function;
       assert.deepEqual(powerOn.parameters.required, ["firmware"]);
+      const select = body.tools.find((tool: any) =>
+        tool.function.name === "select_drive").function;
+      assert.deepEqual(select.parameters.required, ["drive"]);
+      assert.deepEqual(Object.keys(select.parameters.properties), ["drive"]);
       const serialized = JSON.stringify(body);
       for (const privateText of [root, directory, "fixture-secret",
         "inherited-private-key", "inherited-private-context"]) {

@@ -15,6 +15,14 @@ skills when you need help, especially before repeating failed guesses.
 Disk labels are not necessarily filenames; inspect a disk on the computer
 rather than blindly using its label in a LOAD command.
 
+If status reports sd2iec_available, select_drive can replace the device-8
+1541 with a read-only SD2IEC drive without clearing RAM. Switch while idle,
+preferably at BASIC, not during loading or saving; software may need
+restarting to recognize the replacement. Both drives remember their media.
+Use insert_disk with a catalog D64 for the selected 1541 or an IMG card for
+SD2IEC. Eject affects the selected drive. SD2IEC supports standard IEC and
+JiffyDOS, not other fastloaders or arbitrary 1541 code.
+
 The computer keeps running while you think. Games move, music plays, and
 held controls eventually let go. Observe again when you need a fresh view.
 Let go of controls when you're done. Allow typing, loading, and saving to

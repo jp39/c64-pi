@@ -301,10 +301,16 @@ The character gets exactly these tools:
 - `label_disk`: set/change/clear a storage box label (up to 64 printable
   ASCII characters; empty clears). Labels persist separately from images,
   without changing disk identity, contents, insertion, or held input.
-- `insert_disk` / `eject_disk`: direct disks by catalog ID. Software is
-  always read-only; `readonly:true` can also protect a storage disk.
+- `select_drive`: replace device-8 equipment with the 1541 or SD2IEC,
+  without resetting RAM. Switch while I/O is idle, preferably at BASIC.
+- `insert_disk` / `eject_disk`: insert catalog media matching the selected
+  equipment (D64 for 1541, IMG for SD2IEC), or eject its media. Both drives
+  remember their own media. Software/cards are always read-only;
+  `readonly:true` can also protect a storage floppy. See the
+  [SD2IEC guide](../native/sd2iec/README.md) for SID-card provisioning.
 - `reset`: C64 recovery, preserving disk/eject intent but losing RAM.
-- `status`: keyboard/joystick/typing/disk state, not CPU/RAM inspection.
+- `status`: keyboard/joystick/typing and selected drive/media state,
+  including `sd2iec_available`, not CPU/RAM inspection.
 - `wait`: let the machine keep running for up to five seconds.
 - `list_manuals`, `search_manual`, `read_manual`: the curated bookshelf.
 - `read_skill`: bundled C64 instructions by fixed skill ID.
