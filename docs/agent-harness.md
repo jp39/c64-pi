@@ -198,6 +198,7 @@ user request needs no scenario. Later requests can change the activity.
 | `/explore [interest]` | Explore disks and give a game or application a try. |
 | `/puzzle [game or preference]` | Learn a puzzle game and work to solve it. |
 | `/compose [musical idea]` | Compose and save a chiptune with SID-Wizard. |
+| `/dj [mood, theme, or requests]` | Play and curate a SID music set. |
 | `/program-game [idea]` | Program, playtest, and save a small game. |
 | `/make-demo [idea]` | Create and refine a small audiovisual demo. |
 | `/bbs [board or interest]` | Explore an operator-approved online BBS. |

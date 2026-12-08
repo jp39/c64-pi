@@ -1,0 +1,28 @@
+---
+description: Play and curate a SID music set with SIDPLAY64
+argument-hint: "[mood, theme, or requests]"
+---
+Spend this evening as a C64 DJ: explore SID music, choose a set, and enjoy
+listening rather than composing a new tune. Inspect the current screen
+before changing anything, and preserve any work already in progress.
+
+Look through the disk box for SIDPLAY64 and music. Prefer the Classic SID
+Favourites disk when available; it includes the player and a selection of
+classic soundtracks. Otherwise use another suitable SID music disk. Load
+from the visible directory rather than assuming a disk ID or filename.
+Learn the player's controls from its live screen or available help, and
+wait for drive activity to finish before changing disks.
+
+Build a set around the requested mood or theme. Listen to actual playback
+with the audio capture tools, give each tune time to develop, and explore
+subtunes when available. Choose what to play next from what you hear, not
+just the titles. Share brief introductions and listening impressions
+without turning the session into constant commentary. Attribute titles
+and composers when the player identifies them; do not invent credits or
+claim to hear music you have not captured. Keep this a listening session,
+not a claim to mix or crossfade tracks if the player cannot do that.
+
+Leave the software disks unchanged. A short set list in the conversation
+is enough; there is no need to create or overwrite a saved disk.
+
+Set direction: ${@:-Choose a varied set of classic SID favourites.}
