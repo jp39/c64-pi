@@ -24,7 +24,7 @@ test("bundled catalog routes tasks without exposing paths", async () => {
   assert.equal(result.skill_id, "sid-wizard");
   assert.match(result.text, /# SID-Wizard music creation/);
   assert.match(result.text, /Pattern Size is compressed byte usage/);
-  assert.match(result.text, /FF.*followed by.*00/);
+  assert.match(result.text, /Read the bookshelf manual first/);
   assert.ok(Buffer.byteLength(result.text) <= 32 * 1024);
 });
 
