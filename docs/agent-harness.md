@@ -552,20 +552,34 @@ a host to change this startup option. A standalone host also needs its
 usual `--socket PATH` for incoming captions.
 
 Public replies appear over the lower part of the C64 picture, in a rounded
-translucent card with a subtle border and antialiased system sans-serif
-text. The background is 72% opaque; text stays crisp. Each current reply
-replaces the preceding one, with a bounded 400-byte UTF-8 suffix and at most
-four word-wrapped lines. After the last text update, the card holds for
-six seconds and fades away over three seconds. Identical stream-end events
-do not refresh the fade; a new reply can display the same text again.
-There is no permanent sidebar, window resize, heartbeat, or stale label.
+translucent card with a subtle border. The heading identifies the model
+that produced the reply. Body text uses an installed monospace font at
+17 window pixels for a restrained terminal look. The background is 72%
+opaque; text stays crisp. There is no permanent sidebar or window resize.
 
-The optional renderer dynamically loads `libcairo.so.2` and uses system
-fonts. Install the Cairo runtime and a sans-serif font if missing. It
-requires no Cairo development headers, ROM font, or bundled font asset.
-The default host does not load Cairo. UTF-8 glyph coverage depends on the
-installed font; this is plain text, not Markdown or a complex-script layout
-engine. Very small windows hide the card instead of covering the picture.
+Each current reply replaces the preceding one. The extension retains its
+first 8192 UTF-8 bytes, with an ellipsis if truncated, rather than dropping
+the beginning. Longer replies advance through pages of up to four measured,
+word-wrapped lines, starting at page one. Each page gets six seconds; new
+stream snapshots preserve the reading position. The final page holds until
+six seconds after its appearance or the last update, whichever is later,
+then fades over three seconds. Identical stream-end events do not refresh
+the fade; a new reply can display the same text again. There is no heartbeat.
+
+MD4C parses Markdown; Pango handles styled wrapping, shaping, and font
+fallback, and draws through Cairo. Supported presentation includes bold,
+italic, strikethrough, inline/fenced code, headings, lists, and quotes.
+Links and images show their labels only; nothing is fetched. Raw HTML is
+literal text, not interpreted markup. Tables are not enabled. XML/numeric
+entities are decoded; other named HTML entities remain literal. Incomplete
+streamed markup may remain literal until its closing delimiter arrives.
+
+Install the Cairo, PangoCairo, and MD4C runtimes and a monospace font:
+`libcairo.so.2`, `libpangocairo-1.0.so.0`, and `libmd4c.so.0`. No development
+headers, GTK window, ROM font, or bundled font asset are required. The
+default host loads none of these optional rendering libraries. UTF-8 glyph
+coverage depends on installed fonts. Very small windows hide the card
+instead of covering the picture.
 
 The standing operating guidance encourages brief remarks at discoveries
 and changes of plan, not narration of every input. It applies to custom
