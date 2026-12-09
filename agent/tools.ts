@@ -154,8 +154,9 @@ export function createTools(controller: Controller, shelf: Bookshelf,
     "These symbols are observations, not necessarily typeable input. Use " +
     '{"text":false} only when recognition fails, unreadable cells affect ' +
     "the task, or you need visual information such as graphics, colors, " +
-    "cursor appearance, or motion. Decorative graphics do not require " +
-    "screenshots when the needed text is readable. Use multiple image " +
+    "cursor appearance, or motion. Border color effects do not prevent " +
+    "text recognition. Decorative graphics do not require screenshots " +
+    "when the needed text is readable. Use multiple image " +
     "frames when " +
     "movement or timing matters: playing games, identifying moving " +
     "characters, determining direction or speed, studying jumps or enemy " +

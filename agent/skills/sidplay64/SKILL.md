@@ -11,8 +11,11 @@ license: MIT
 
 This guide targets v1.21, especially the non-REU SD2IEC build on this host.
 Inspect the live screen before acting; preserve existing work and playback.
-Other builds or tunes can behave differently. Use screenshots when cursor
-highlighting or raster effects make text observations insufficient.
+Other builds or tunes can behave differently. Try text observations first
+for setup, browsing, and playback titles. Border raster effects do not
+prevent text recognition. Use screenshots when recognition fails, needed
+cells are unreadable, or cursor highlighting and other visual details
+matter; do not switch to screenshots merely because playback starts.
 
 ## Choose media and load the right player
 
