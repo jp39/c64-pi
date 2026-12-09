@@ -49,6 +49,25 @@ test("Unix framing handles fragmented headers and owned media", async (t) => {
   assert.equal(capture.audio.length, 0);
 });
 
+test("only commentary gets the larger bounded request envelope", async (t) => {
+  let calls = 0;
+  const controller = await fixture(t, ({ id, op, text }) => {
+    calls++;
+    assert.equal(op, "commentary");
+    assert.equal(text.length, 8192);
+    return encode({ version: 1, id, ok: true });
+  });
+
+  await controller.request("commentary", { text: "x".repeat(8192) });
+  await assert.rejects(controller.request("commentary", {
+    text: "x".repeat(65536),
+  }), /Request exceeds 65536 B/);
+  await assert.rejects(controller.request("type", {
+    text: "x".repeat(1024),
+  }), /Request exceeds 1024 B/);
+  assert.equal(calls, 1);
+});
+
 test("history media is split in order and malformed series fail closed",
   async (t) => {
     let calls = 0;

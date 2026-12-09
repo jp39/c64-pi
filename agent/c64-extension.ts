@@ -113,8 +113,8 @@ export default function c64Extension(pi: ExtensionAPI) {
       prompt = `${character}\n\n${skillCatalog}`;
       commentary?.close();
       commentary = process.env.C64_COMMENTARY === "1" ?
-        new Commentary((text, signal) =>
-        controller.request("commentary", { text }, signal), () => {
+        new Commentary((caption, signal) =>
+        controller.request("commentary", caption, signal), () => {
         const message = "Spectator commentary disconnected; reload Pi to " +
           "reconnect after checking the host build/status.";
         if (ctx.hasUI) ctx.ui.notify(message, "warning");
@@ -172,7 +172,8 @@ export default function c64Extension(pi: ExtensionAPI) {
     return { messages };
   });
   pi.on("message_update", (event) => {
-    commentary?.update(event.assistantMessageEvent);
+    commentary?.update(event.assistantMessageEvent,
+      event.message.role === "assistant" ? event.message.model : "");
   });
   pi.on("message_end", (event) => {
     if (event.message.role !== "assistant") return;

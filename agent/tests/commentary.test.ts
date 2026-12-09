@@ -9,7 +9,7 @@ const event = (type: string, value = ""): any => ({
 
 test("current public reply is forwarded as bounded UTF-8", async (t) => {
   const sent: string[] = [];
-  const bridge = new Commentary(async (text) => { sent.push(text); },
+  const bridge = new Commentary(async ({ text }) => { sent.push(text); },
     () => assert.fail("unexpected warning"));
   t.after(() => bridge.close());
 
@@ -46,18 +46,44 @@ test("current public reply is forwarded as bounded UTF-8", async (t) => {
   bridge.update(event("text_end", "\\\"\n".repeat(500) + "\u2603"));
   await bridge.flush();
   const text = sent.at(-1)!;
-  assert.ok(Buffer.byteLength(text) <= 400);
+  assert.ok(Buffer.byteLength(text) <= 8192);
+  assert.equal(text.slice(0, 3), "\\\"\n");
   assert.ok(text.endsWith("\u2603"));
   assert.equal(Buffer.from(text).toString("utf8"), text);
   const request = { version: 1, id: Number.MAX_SAFE_INTEGER,
     op: "commentary", text };
-  assert.ok(Buffer.byteLength(JSON.stringify(request) + "\n") <= 1024);
+  assert.ok(Buffer.byteLength(JSON.stringify(request) + "\n") <= 65536);
+});
+
+test("long replies retain their beginning and actual model ID", async (t) => {
+  const sent: any[] = [];
+  const bridge = new Commentary(async (caption) => { sent.push(caption); },
+    () => assert.fail("unexpected warning"));
+  t.after(() => bridge.close());
+
+  bridge.update(event("text_start"), "provider/model-a");
+  bridge.update(event("text_delta", "FIRST " + "é".repeat(9000)));
+  await bridge.flush();
+
+  const first = sent.at(-1);
+  assert.equal(first.model, "provider/model-a");
+  assert.ok(first.text.startsWith("FIRST "));
+  assert.ok(first.text.endsWith("…"));
+  assert.ok(Buffer.byteLength(first.text) <= 8192);
+  assert.equal(Buffer.from(first.text).toString("utf8"), first.text);
+  assert.ok(Buffer.byteLength(JSON.stringify(first)) < 65536);
+
+  bridge.update(event("text_start"), "model-b");
+  bridge.update(event("text_end", "next"));
+  await bridge.flush();
+  assert.equal(sent.at(-1).model, "model-b");
+  assert.notEqual(sent.at(-1).reply, first.reply);
 });
 
 test("one in-flight update coalesces later text", async (t) => {
   const sent: string[] = [];
   let finish: (() => void) | undefined;
-  const bridge = new Commentary((text) => {
+  const bridge = new Commentary(({ text }) => {
     sent.push(text);
     return new Promise<void>((resolve) => { finish = resolve; });
   }, () => assert.fail("unexpected warning"));

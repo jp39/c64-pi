@@ -47,7 +47,10 @@ export class Controller {
     const encoded = Buffer.from(JSON.stringify({
       ...args, version: 1, id, op,
     }) + "\n");
-    if (encoded.length > 1024) throw new RangeError("Request exceeds 1024 B");
+    const limit = op === "commentary" ? 65536 : 1024;
+    if (encoded.length > limit) {
+      throw new RangeError(`Request exceeds ${limit} B`);
+    }
 
     return new Promise((resolve, reject) => {
       const socket = createConnection({ path: this.socketPath });

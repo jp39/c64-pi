@@ -2,11 +2,30 @@
 import type { AssistantMessageEvent } from "@earendil-works/pi-ai";
 import { terminalText } from "./diagnostics.ts";
 
-type Send = (text: string, signal: AbortSignal) => Promise<unknown>;
+export interface Caption {
+  text: string;
+  model: string;
+  reply: number;
+}
+type Send = (caption: Caption, signal: AbortSignal) => Promise<unknown>;
+
+// Bound by UTF-8 bytes, retaining the beginning without splitting a scalar.
+function prefix(value: string, limit: number): string {
+  let bytes = 0;
+  let result = "";
+  for (const cell of Buffer.from(value).toString("utf8")) {
+    bytes += Buffer.byteLength(cell);
+    if (bytes > limit) break;
+    result += cell;
+  }
+  return result;
+}
 
 export class Commentary {
   private block = "";
   private text = "";
+  private model = "";
+  private reply = 0;
   private dirty = true;
   private busy = false;
   private sending: Promise<unknown> | undefined;
@@ -20,21 +39,23 @@ export class Commentary {
     this.timer.unref();
   }
 
-  update(event: AssistantMessageEvent) {
+  update(event: AssistantMessageEvent, model = "") {
     if (event.type === "text_start") {
       this.block = "";
       this.text = "";
+      this.model = prefix(terminalText(model, 512)
+        .replace(/[\r\n\t\u0080-\u009f]/g, " "), 128);
+      this.reply++;
+      this.dirty = true;
     } else if (event.type === "text_delta" || event.type === "text_end") {
       this.block = (event.type === "text_end" ? event.content :
-        this.block + event.delta).slice(-4096);
-      const safe = terminalText(this.block, 4096)
+        this.block + event.delta).slice(0, 16384);
+      const safe = terminalText(this.block, 16384)
         .replace(/[\r\t\u0080-\u009f]/g, " ");
-      // Keep a UTF-8 suffix within the existing 1024 B request envelope,
-      // including worst-case JSON escaping. Never split a scalar value.
-      const wellFormed = Buffer.from(safe).toString("utf8");
-      const cells = Array.from(wellFormed).slice(-400);
-      while (Buffer.byteLength(cells.join("")) > 400) cells.shift();
-      const text = cells.join("");
+      // A bounded prefix preserves page one. The 64 KiB display envelope
+      // accommodates worst-case JSON escaping and model metadata.
+      const text = Buffer.byteLength(safe) > 8192 ?
+        prefix(safe, 8189) + "…" : prefix(safe, 8192);
       if (text !== this.text) {
         this.text = text;
         this.dirty = true;
@@ -47,7 +68,8 @@ export class Commentary {
     this.busy = true;
     this.dirty = false;
     try {
-      this.sending = this.send(this.text, this.abort.signal);
+      this.sending = this.send({ text: this.text, model: this.model,
+        reply: this.reply }, this.abort.signal);
       await this.sending;
     } catch {
       if (!this.stopped) {

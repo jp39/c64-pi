@@ -306,7 +306,11 @@ for (const commentary of [false, true]) {
       const captions = requests.filter((request) =>
         request.op === "commentary");
       if (commentary) {
-        assert.ok(captions.some((request) => request.text === "Good night."));
+        const reply = captions.find((request) =>
+          request.text === "Good night.");
+        assert.ok(reply);
+        assert.equal(reply.model, "fixture");
+        assert.ok(reply.reply > 0);
       } else assert.equal(captions.length, 0);
       assert.ok(api.requests.every((body) => body.tools.every((tool: any) =>
         tool.function.name !== "commentary")));
