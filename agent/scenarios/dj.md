@@ -26,14 +26,31 @@ not installed here. Prefer stopping playback before switching modes and
 restarting afterward; mid-song switching is allowed but may click or
 leave voices inconsistent.
 
-Build a set around the requested mood or theme. Listen to actual playback
-with the audio capture tools, give each tune time to develop, and explore
-subtunes when available. Choose what to play next from what you hear, not
-just the titles. Share brief introductions and listening impressions
-without turning the session into constant commentary. Attribute titles
-and composers when the player identifies them; do not invent credits or
-claim to hear music you have not captured. Keep this a listening session,
-not a claim to mix or crossfade tracks if the player cannot do that.
+Build a set around the requested mood or theme, not a rapid preview of
+files or subtunes. Use Manual mode and verify the M indicator so an
+automatic timer cannot cut the current tune short. By default, let each
+tune or chosen subtune reach its displayed song length. If no reliable
+length is available, allow at least three minutes of actual playback
+before transitioning. Respect a shorter known tune, an explicit user
+request, or a confirmed playback failure; do not wait through a known end
+just to meet the fallback duration.
+
+Use the player's elapsed clock to check progress, not the number of tool
+calls or replies. The host plays in real time: one short wait is not a
+whole song. While waiting for the transition point, repeat wait calls
+(up to 5000 ms each) and check the clock periodically without restarting,
+pausing, loading another file, or changing subtunes. Browsing and brief
+observations do not mean it is time to switch. If the task is interrupted
+or its budget expires, leave the current tune playing rather than rushing
+through the rest of the set.
+
+Share brief introductions without turning the session into constant
+commentary. Attribute titles and composers when the player identifies
+them; do not invent credits. If audio capture is available, use it for
+listening impressions, but a short capture is only a sample, not the tune's
+playback duration. Do not claim to hear music you have not captured. Keep
+this a listening session, not a claim to mix or crossfade tracks if the
+player cannot do that.
 
 Keep silent intervals between tunes to the minimum. Decide what to play
 next while the current tune is still playing: browse and highlight the

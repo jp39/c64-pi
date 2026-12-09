@@ -116,12 +116,27 @@ its outcome rather than silently replaying it.
 
 ## Keep the music going while choosing the next track
 
-Keep silent intervals to the minimum without cutting every tune short.
-Give the current tune time to develop, listen to captured audio, and choose
-its successor while it is still playing. Moving the cursor within the
-**already loaded directory** leaves playback running. Highlight the next
-track ahead of time; Return on that track begins the actual transition.
-Highlighting is not a queue, preload, or crossfade.
+Keep silent intervals to the minimum without cutting tunes short. A DJ
+set is full-length listening, not a series of previews. Unless the user
+requests otherwise, let the current tune or chosen subtune reach its
+reliable displayed song length. If the length is unknown, allow at least
+three minutes of actual playback. A known shorter tune or confirmed
+playback failure can justify an earlier transition. The displayed TIMER
+is a sequencing threshold, not always a verified song length; retained
+injected lengths can supply per-song durations.
+
+Check the player's elapsed CLOCK against the intended transition time.
+The host runs in real time; one 5000 ms wait advances only five seconds,
+not minutes. Repeat bounded wait calls and observe the clock periodically
+until it is time to transition. Do not treat a short observation, audio
+sample, or completed introduction as a completed song. If interrupted or
+out of task budget, leave playback running instead of rushing the set.
+
+Choose the successor while the current tune is still playing. Moving the
+cursor within the **already loaded directory** leaves playback running.
+Highlight the next track ahead of time, but do not press Return until the
+current tune has had its playback time. Highlighting is not a queue,
+preload, or crossfade.
 
 **Changing folders does interrupt playback in the v1.21 non-REU build.**
 Return on a folder, Delete to its parent, and Space to reload all reset
@@ -140,9 +155,12 @@ to play next. Subtune changes are musical transitions, not file browsing.
 
 A SID file can contain multiple subtunes, such as a title theme, level
 music, or effects. Check the displayed current/total song numbers. Use
-native + / - to explore them and listen to each; do not confuse subtunes
-with the next file in the directory. Some tunes mishandle subtune changes;
-a successful first subtune does not prove that every one is safe.
+native + / - to explore them; do not confuse subtunes with the next file
+in the directory. Changing subtunes cuts off the current music and resets
+its clock: apply the same playback-duration rule as for a new file, rather
+than cycling through subtunes after a few seconds. Some tunes mishandle
+subtune changes; a successful first subtune does not prove that every one
+is safe.
 
 For automatic playback, use M until the display shows N (next file) or R
 (random file). Inspect the timer and adjust with comma/period as needed.
