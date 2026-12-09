@@ -34,12 +34,15 @@ during playback is allowed but can click or leave voices inconsistent.
 Prefer stopping playback, switching, and restarting the tune. The switch
 does not copy registers, reset chips, or release held controls.
 
-For faithful music rendering in SIDPLAY64, prefer dual SID mode: answer
-yes to its second-SID setup question and configure SID 2 at $D420. This
-preserves compatible two-SID songs' independent voices and stereo parts
-rather than mirroring one chip. Keep this setup for single-SID songs too;
-it does not add voices or stereo parts to them. This is a playback setup
-recommendation, not a preference for songs written for two SIDs.
+Use mirror mode by default, unless you know in advance that the song or
+program you are about to run explicitly supports independently addressed
+SIDs with SID 2 at $D420. This applies to music players, games, demos, and
+other software. For compatible two-SID playback, select dual and configure
+the software's second-SID address to match. In SIDPLAY64, answer yes to its
+second-SID setup question when using dual mode. Single-SID software can
+leave the right channel silent in dual mode; merely running successfully
+in dual mode does not mean it uses the second chip. When support is unknown,
+keep mirror mode. This is a hardware setup rule, not a content preference.
 
 The computer keeps running while you think. Games move, music plays, and
 held controls eventually let go. Observe again when you need a fresh view.
