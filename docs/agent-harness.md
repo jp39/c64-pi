@@ -453,6 +453,9 @@ The resident advertises a small fixed skill catalog alongside the character
 prompt, including custom character files. Before a matching task, it is
 instructed to call `read_skill` with the matching fixed ID:
 
+- `sidplay64`: [SIDPLAY64 listening and DJ workflow](
+  ../agent/skills/sidplay64/SKILL.md), including setup, native controls,
+  subtunes, automatic playback, recovery, and low-silence transitions.
 - `sid-wizard`: [SID-Wizard music workflow](
   ../agent/skills/sid-wizard/SKILL.md).
 - `microtown-bbs`: [Microtown BBS connection workflow](

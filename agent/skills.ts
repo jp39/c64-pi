@@ -10,6 +10,11 @@ export const bundledSkills = {
     description: "Dial microtownbbs.com:6400 with CCGMS at 1200 baud. " +
       "PETSCII setup, login with supplied credentials, and slow input.",
   },
+  "sidplay64": {
+    title: "SIDPLAY64 music playback and DJ sets",
+    description: "Play SID music, browse SD2IEC folders, select subtunes, " +
+      "use timers, recover controls, and minimize silence between tracks.",
+  },
   "sid-wizard": {
     title: "SID-Wizard 1.9 music creation",
     description: "Compose, arrange, rehearse, and save three-voice SID " +

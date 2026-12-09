@@ -14,7 +14,7 @@ async function temporary(t: TestContext) {
 
 test("bundled catalog routes tasks without exposing paths", async () => {
   assert.deepEqual(Object.keys(bundledSkills),
-    ["microtown-bbs", "sid-wizard"]);
+    ["microtown-bbs", "sidplay64", "sid-wizard"]);
   assert.match(skillCatalog, /Before a matching task, use read_skill/);
   assert.match(skillCatalog, /sid-wizard:.*SID-Wizard/);
   assert.ok(!skillCatalog.includes(import.meta.dirname));
@@ -39,6 +39,19 @@ test("Microtown skill loads the connection and input workflow", async () => {
   assert.match(result.text, /duration_ms:100/);
   assert.ok(result.text.includes("Credentials are not included"));
   assert.ok(!/^- (Username|Account number|Password):/m.test(result.text));
+  assert.ok(Buffer.byteLength(result.text) <= 32 * 1024);
+});
+
+test("SIDPLAY64 skill loads playback and low-silence guidance", async () => {
+  assert.match(skillCatalog, /sidplay64:.*SIDPLAY64/);
+
+  const result = await new BundledSkills().read("sidplay64");
+
+  assert.equal(result.skill_id, "sidplay64");
+  assert.match(result.text, /# SIDPLAY64 listening and DJ workflow/);
+  assert.match(result.text, /Changing folders does interrupt playback/);
+  assert.match(result.text, /already loaded directory/);
+  assert.match(result.text, /54304 decimal/);
   assert.ok(Buffer.byteLength(result.text) <= 32 * 1024);
 });
 
