@@ -3,8 +3,6 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-./scripts/zig fmt --check build.zig src
-
 # Source is ASCII today. Expand tabs before measuring the 80-column limit.
 failed=0
 check_width() {
@@ -20,10 +18,9 @@ check_width() {
     fi
 }
 
-check_width build.zig
 while IFS= read -r -d '' file; do
     check_width "$file"
-done < <(find src scripts agent native \
+done < <(find scripts agent \
     -name __pycache__ -prune -o -type f \
     \( -name '*.zig' -o -name '*.c' -o -name '*.h' -o -name '*.py' \
     -o -name '*.sh' -o -name '*.ts' -o -name zig \) -print0)

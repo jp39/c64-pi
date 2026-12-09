@@ -26,7 +26,7 @@ Before opening Pi, the launcher checks the C64 at the XDG state socket,
 normally `~/.local/state/c64-resident/host.sock`.
 A responsive host is reused without resetting RAM, disks, firmware, or
 history, including older hosts whose firmware is unknown. If off, the
-launcher starts `zig-out/bin/c64-host` and waits for a video frame before
+launcher starts the configured `c64-host` and waits for a video frame before
 inference can begin. This is video readiness, not a boot-complete signal;
 the model should observe and wait for READY before entering BASIC commands.
 
@@ -68,7 +68,7 @@ Manual host startup remains available:
 mkdir -p assets/disks/software
 host_state="${XDG_STATE_HOME:-$HOME/.local/state}/c64-resident"
 mkdir -p "$host_state"
-./zig-out/bin/c64-host --socket "$host_state/host.sock"
+c64-host --socket "$host_state/host.sock"
 # In another terminal:
 ./scripts/c64-pi --attach
 ```
@@ -87,6 +87,23 @@ for a separately billed API key. Provider eligibility and quotas still
 apply. Pi handles browser sign-in, credential storage, and token refresh.
 Signing in does not run inference or control the C64.
 
+## Host executable configuration
+
+The default is `c64-host` on PATH. An optional `resident.json` in the chosen
+private profile can select an absolute executable:
+
+```json
+{ "host": { "binary": "/absolute/path/to/c64-host/zig-out/bin/c64-host" } }
+```
+
+This is not Pi settings or a model tool argument. No shell expansion,
+arguments, relative overrides, or fallback after an invalid override are
+supported. Empty/relative PATH components are ignored. Symlinks resolve to
+the actual executable so its installation resources stay paired with it.
+The host owns its cores, ROMs, charset, and sounds. Disks and books stay in
+this resident repository. Explicit `--system-dir` and `--text-charset`
+operator overrides remain supported; defaults use the host installation.
+
 ## Completely separate from your coding Pi
 
 Default resident directory:
@@ -98,6 +115,7 @@ $XDG_CONFIG_HOME/c64-resident/pi/
 
 It contains its own:
 
+- `resident.json`: operator-owned host executable configuration, below.
 - `auth.json`: Pi-managed credentials; no copying from your coding agent.
 - `models.json`: optional Pi-compatible provider/model configuration.
 - `models-store.json`: this resident's model catalog cache.
@@ -313,7 +331,7 @@ The character gets exactly these tools:
   equipment (D64 for 1541, IMG for SD2IEC), or eject its media. Both drives
   remember their own media. Software/cards are always read-only;
   `readonly:true` can also protect a storage floppy. See the
-  [SD2IEC guide](../native/sd2iec/README.md) for SID-card provisioning.
+  [scenario card guide](sid-card.md) for SID-card provisioning.
 - `reset`: C64 recovery, preserving disk/eject intent but losing RAM.
 - `status`: keyboard/joystick/typing, selected drive/media, and SID switch
   state, including `sd2iec_available`, `sid_mode`, and `sid2_address`, not
@@ -601,7 +619,8 @@ native input. Captions disappear naturally even if the resident exits.
 
 Validation includes the flag's default-off behavior, launcher/resume
 propagation, UTF-8 bounds, wrapping, fading, and print-mode final replies.
-Run `python3 scripts/test-screen-text.py --commentary` for the disposable
+In the host repository, run
+`python3 scripts/test-screen-text.py --commentary` for the disposable
 real-core protocol/capture check with the optional Cairo renderer.
 
 ## Sessions, budgets, and stopping

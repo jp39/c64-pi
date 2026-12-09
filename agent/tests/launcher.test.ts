@@ -20,22 +20,23 @@ async function directory(t: any) {
 }
 
 function configuration(root: string) {
-  return { root, systemDir: root, stateDir: join(root, "runtime") };
+  return { root, binary: join(root, "zig-out/bin/c64-host"),
+    systemDir: root, stateDir: join(root, "runtime") };
 }
 
-test("attach-only and missing build never start a process", async (t) => {
+test("attach-only and missing binary never start a process", async (t) => {
   const root = await directory(t);
   const controller = new Controller(join(root, "host.sock"));
 
   await assert.rejects(ensureHost(controller, "stock", { attach: true }),
     /omit --attach/);
   await assert.rejects(ensureHost(controller, "stock", configuration(root)),
-    /Build the C64 host/);
+    /host.binary/);
   await assert.rejects(prepareHost(controller, {
     ...configuration(root), attach: true,
   }), /omit --attach/);
   await assert.rejects(prepareHost(controller, configuration(root)),
-    /Build the C64 host/);
+    /host.binary/);
 });
 
 test("JiffyDOS requires a complete regular ROM pair without fallback",
@@ -127,6 +128,10 @@ const server = createServer(socket => {
         token: !!(process.env.C64_TEST_API_TOKEN || process.env.C64_COMPATIBLE),
       },
       image: { byte_length: bytes.length } };
+    metadata.state.cwd = process.cwd();
+    metadata.state.coreOverride = args.includes("--core");
+    metadata.state.soundOverride = args.includes("--sound-dir");
+    metadata.state.charsetOverride = args.includes("--text-charset");
     const json = Buffer.from(JSON.stringify(metadata));
     const prefix = Buffer.alloc(4);
     prefix.writeUInt32BE(json.length);
@@ -165,6 +170,10 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       assert.equal(status.observations, 2,
         "A listening socket without video must not finish startup");
       assert.equal(status.token, false);
+      assert.equal(status.cwd, options.stateDir);
+      assert.equal(status.coreOverride, false);
+      assert.equal(status.soundOverride, false);
+      assert.equal(status.charsetOverride, false);
       assert.equal(status.silentLayers, true);
       assert.equal(status.borderless, selection.roms);
       assert.equal(status.commentary, selection.roms);
@@ -174,7 +183,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       assert.deepEqual(await ensureHost(controller, selection.expected,
         options), expected);
       assert.deepEqual(await ensureHost(controller, selection.expected,
-        { attach: true }), expected);
+        { attach: true, binary: "/missing/host" }), expected);
       // Operator startup preferences never change a running machine, even
       // when the requested profile differs or its local ROMs are missing.
       const other = selection.expected === "stock" ? "jiffydos" : "stock";
@@ -214,6 +223,12 @@ cp.spawn = (_file, args, options) => {
 syncBuiltinESMExports();
 `);
 
+    const profile = join(root, "profile");
+    await mkdir(profile, { mode: 0o700 });
+    await writeFile(join(profile, "resident.json"), JSON.stringify({
+      host: { binary: "/not-installed/c64-host" },
+    }));
+
     for (const name of ["borderless", "commentary", "modem"]) {
       for (const enabled of [false, true]) {
         await promisify(execFile)(process.execPath, [
@@ -226,6 +241,7 @@ syncBuiltinESMExports();
         const launched = JSON.parse(await readFile(result, "utf8"));
 
         assert.equal(launched.host[name], enabled);
+        assert.equal(launched.host.binary, "/not-installed/c64-host");
         assert.equal(launched.resume.includes(` --${name}`), enabled);
         assert.equal(launched.args.includes(`--${name}`), false);
       }
@@ -239,7 +255,7 @@ test("failed native launch reports its log, not a login error", async (t) => {
   const controller = new Controller(join(root, "host.sock"));
 
   await assert.rejects(ensureHost(controller, "stock", {
-    root, systemDir: root, stateDir: join(root, "runtime"),
+    ...configuration(root),
     disks: join(root, "disks"),
   }), /C64 host exited during startup.*host\.log/);
 });

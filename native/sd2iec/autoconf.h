@@ -1,8 +1,0 @@
-/* SPDX-License-Identifier: GPL-2.0-only */
-#define CONFIG_HAVE_IEC 1
-#define CONFIG_BUFFER_COUNT 8
-#define CONFIG_ERROR_BUFFER_SIZE 100
-#define LONGVERSION "read-only host IEC/JiffyDOS port"
-#define CONFIG_COMMAND_BUFFER_SIZE 120
-#define CONFIG_MAX_PARTITIONS 4
-#define CONFIG_MAX_ROOTENTRIES 512

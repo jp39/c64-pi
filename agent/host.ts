@@ -1,7 +1,6 @@
 // Launch and inspect only the resident's configured machine.
 import { spawn } from "node:child_process";
-import { constants } from "node:fs";
-import { access, lstat, mkdir, mkdtemp, open, writeFile }
+import { lstat, mkdir, mkdtemp, open, writeFile }
   from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -9,9 +8,19 @@ import { Controller, RemoteError } from "./controller.ts";
 import { availableFirmware, isFirmware, FirmwareSelectionError,
   type Firmware } from "./firmware.ts";
 import { hostPaths } from "./paths.ts";
+import { resolveHostBinary } from "./config.ts";
 
 export class HostStartError extends Error {}
 export class HostPowerUncertain extends Error {}
+
+// Match the host installation contract; attaching never needs local files.
+export async function hostSystemDirectory(options: HostOptions = {}) {
+  if (options.systemDir) return options.systemDir;
+  try {
+    const binary = await resolveHostBinary(options.binary);
+    return resolve(dirname(binary), "../share/c64-host/system");
+  } catch { return undefined; }
+}
 
 export interface HostOptions {
   attach?: boolean;
@@ -25,6 +34,7 @@ export interface HostOptions {
   joystickSound?: boolean;
   powerSound?: boolean;
   root?: string;
+  binary?: string;
   textCharset?: string;
   historyMs?: number;
   stateDir?: string;
@@ -104,19 +114,17 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
   }
   const root = options.root ?? resolve(import.meta.dirname, "..");
   const paths = hostPaths();
-  const system = options.systemDir ?? paths.system;
+  let system = await hostSystemDirectory(options);
   const state = options.stateDir ?? paths.state;
   if (!(await availableFirmware(system)).includes(firmware)) {
     throw new FirmwareSelectionError("JiffyDOS is unavailable. Have the " +
       "operator install the licensed C64 and 1541-II ROM pair. " +
       "No host was started; stock firmware was not substituted.");
   }
-  const binary = join(root, "zig-out/bin/c64-host");
-  try { await access(binary, constants.X_OK); }
-  catch {
-    throw new HostStartError("Build the C64 host first: " +
-      "./scripts/zig build -Doptimize=ReleaseSafe");
-  }
+  const binary = await resolveHostBinary(options.binary).catch((error) => {
+    throw new HostStartError(error.message);
+  });
+  system ??= resolve(dirname(binary), "../share/c64-host/system");
   const disks = resolve(options.disks ?? join(root, "assets/disks/software"));
   const storage = options.storageDisks ?? join(state, "disks");
   await mkdir(disks, { recursive: true });
@@ -156,7 +164,7 @@ export async function ensureHost(controller: Controller, firmware: Firmware,
     await log.close();
     requested.throwIfAborted();
   }
-  const child = spawn(binary, args, { cwd: root, env, detached: true,
+  const child = spawn(binary, args, { cwd: state, env, detached: true,
     stdio: ["ignore", log.fd, log.fd] });
   let failed = false;
   let interrupted = false;
@@ -233,7 +241,7 @@ export async function prepareHost(controller: Controller,
       "process and socket before starting the resident; nothing changed.");
   }
   const available = await availableFirmware(
-    options.systemDir ?? hostPaths().system);
+    await hostSystemDirectory(options));
   const selected = firmware ?? (available.includes("jiffydos") ?
     "jiffydos" : "stock");
   return ensureHost(controller, selected, options, signal);
@@ -245,7 +253,7 @@ export class HostPower {
 
   async status(signal?: AbortSignal) {
     const current = await probe(this.controller, signal);
-    const system = this.options.systemDir ?? hostPaths().system;
+    const system = await hostSystemDirectory(this.options);
     return { state: current.state,
       firmware: current.state === "on" ? current.firmware :
         current.state === "off" ? null : "unknown",

@@ -1,5 +1,6 @@
 // Real VICE + Pi SDK + scripted local inference. No real credentials or API.
 import assert from "node:assert/strict";
+import { resolveHostBinary } from "../config.ts";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, mkdir, writeFile, readFile, open } from "node:fs/promises";
@@ -118,7 +119,7 @@ const api = await apiFixture(async (body, turn) => {
 const log = await open(join(output, "host.log"), "w");
 const env = { ...process.env, SDL_VIDEODRIVER: "dummy",
   SDL_AUDIODRIVER: "dummy", C64_FIXTURE_TOKEN: "fixture-secret" };
-const host = spawn(join(root, "zig-out/bin/c64-host"), [
+const host = spawn(await resolveHostBinary(), [
   "--socket", socket, "--disks", collection,
   "--storage-disks", storage,
   "--mute", "--seconds", "100",

@@ -15,13 +15,26 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 import wave
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("image", type=Path)
+parser.add_argument("--output", type=Path)
+parser.add_argument("--host-tools", type=Path, required=True)
+parser.add_argument("--host", type=Path,
+                    default=shutil.which("c64-host"))
+parser.add_argument("--system-dir", type=Path)
+args = parser.parse_args()
+if args.host is None:
+    parser.error("Provide --host or install c64-host on PATH")
+args.host = Path(args.host).resolve(strict=True)
+sys.path.insert(0, str(args.host_tools.resolve(strict=True)))
+
 from capture import RemoteError
 from controller import Controller
-from paths import host_paths
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -75,7 +88,9 @@ def run(args):
     print("Disposable host and capture directory:", output, flush=True)
     system = output / "system/vice"
     system.mkdir(parents=True)
-    for source in (host_paths()["system"] / "vice").glob("JiffyDOS*.bin"):
+    installed = args.system_dir or (
+        args.host.parent / "../share/c64-host/system").resolve()
+    for source in (installed / "vice").glob("JiffyDOS*.bin"):
         shutil.copyfile(source, system / source.name)
     for name in ("software", "storage", "saves"):
         (output / name).mkdir()
@@ -83,7 +98,7 @@ def run(args):
     shutil.copyfile(image, card)
     socket = output / "host.sock"
     launch = [
-        str(ROOT / "zig-out/bin/c64-host"), "--firmware", "jiffydos",
+        str(args.host), "--firmware", "jiffydos",
         "--socket", str(socket), "--mute",
         "--disks", str(output / "software"),
         "--storage-disks", str(output / "storage"),
@@ -93,7 +108,7 @@ def run(args):
     ]
     with (output / "host.log").open("w+") as log:
         process = subprocess.Popen(
-            launch, cwd=ROOT, stdout=log, stderr=log,
+            launch, cwd=output, stdout=log, stderr=log,
             env=dict(os.environ, SDL_VIDEODRIVER="dummy",
                      SDL_AUDIODRIVER="dummy"),
         )
@@ -160,7 +175,4 @@ def run(args):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("image", type=Path)
-    parser.add_argument("--output", type=Path)
-    run(parser.parse_args())
+    run(args)

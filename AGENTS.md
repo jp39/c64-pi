@@ -128,16 +128,20 @@ Add tests for meaningful behavior, tricky edge cases, and regressions, not
 mechanically for every edit. Reuse existing coverage for wording changes,
 straightforward wiring, and behavior already tested.
 
-The full validation checklist, after `./scripts/bootstrap.sh` and `npm ci`:
+This repository owns the resident; the independent c64-host repository
+owns native code, builds, system assets, and standalone protocol clients.
+Resident assets are books and scenario disks only. Preserve old ignored
+resources during extraction; do not treat them as active native defaults.
+
+The resident validation checklist, after `npm ci`:
 
     ./scripts/check-style.sh
-    ./scripts/zig build test
-    ./scripts/zig build -Doptimize=ReleaseSafe
     npm run check
     npm test
 
-`npm run test:host` also needs the full `./scripts/build.sh` build and
-`c1541` from standalone VICE on PATH.
+`npm run test:host` also needs a separately built/provisioned `c64-host`
+on PATH and `c1541` from standalone VICE. Its temporary profiles explicitly
+select the resolved host executable. Native tests/builds run in c64-host.
 
 Agent tests use scripted loopback inference, never real credentials. Native
 control/capture clients and tests under scripts/ still use standalone Python.

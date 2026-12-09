@@ -3,6 +3,9 @@
 Audited against the installed, pinned Pi SDK **1.7.0**. The resident is an
 application of Pi, not a second model/provider framework.
 
+The [separation record](repository-split-plan.md) describes the independent
+host installation.
+
 ## Ownership
 
 | Concern | Owner |

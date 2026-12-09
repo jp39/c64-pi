@@ -13,69 +13,37 @@ behavior and limitations.
 
 ## Quick start
 
-On Linux x86-64, install Bash, curl, Git, Make, a C/C++ toolchain, and the
-SDL2 runtime (`libSDL2-2.0.so.0`). The build script sets up Zig, the VICE
-core, and a pinned tcpser modem emulator locally. Run these commands from
-the repository root:
+Build/provision the independent c64-host repository first, following its
+README. Keep its installation prefix together; this repository no longer
+builds the emulator. Node.js 22.19 or newer is needed for the current Pi
+resident:
 
 ```bash
-./scripts/build.sh
-./zig-out/bin/c64-host
+npm ci
+./scripts/c64-pi
 ```
 
-The tcpser build installs `.tools/tcpser/tcpser`, its upstream README/license
-statement, and a source revision record. To build just this dependency, run
-`./scripts/build-tcpser.sh`. Its ignored source checkout is `vendor/tcpser/`;
-after provisioning, it can rebuild offline. Unexpected revisions or modified
-tracked sources are rejected rather than overwritten. Add `--modem` to
-`./zig-out/bin/c64-host` or `./scripts/c64-pi` to start an owned modem with a
-1200-baud user-port interface. Select **User Port, 1200 baud** in CCGMS or
-Novaterm. See [modem setup and safety](docs/modem.md).
+By default, the launcher finds `c64-host` on PATH. To use a development
+build, create `resident.json` in the selected private resident profile
+(default `~/.config/c64-resident/pi/`):
 
-The host opens BASIC. Close the window to stop it. To see the C64 do
-something without the resident, try
-`./zig-out/bin/c64-host --script examples/demo.json`.
-
-For OBS window capture without desktop decorations, use
-`./zig-out/bin/c64-host --borderless` or `./scripts/c64-pi --borderless`.
-The default is decorated. This startup-only option preserves the C64 picture
-and emulated border, aspect ratio, resizing, audio, and input. Attaching to
-an existing host leaves it unchanged; the launcher retains the option in
-its resume command. There is no runtime decoration toggle.
-
-## SD cards and SID playback
-
-Two SIDs are always installed. The model's `set_sid_mode` tool selects
-MIRROR (default, both chips follow normal SID writes) or DUAL (independent
-SID 2 at $D420). SID 1 is left, SID 2 right. Use DUAL with compatible
-six-voice music or SID-Wizard's 2SID build. See the
-[SID switch guide](docs/live-controls.md#mirror--dual-sid-switch).
-
-Add read-only FAT `.img` cards alongside D64s in
-`assets/disks/software/`. The resident can choose a card from
-`list_disks`, select SD2IEC with `select_drive`, and use `insert_disk`
-or `eject_disk` on that slot. Switching back restores the 1541's own
-media, without clearing C64 RAM. Standard IEC and JiffyDOS are supported.
-
-See the [SD2IEC guide](native/sd2iec/README.md) for build provenance,
-limitations, GPL licensing, and preparing SIDPLAY64 with all 1,096 tunes
-from Ultimate SID Playlist v0.73. Player, music, and generated cards remain
-local ignored assets.
-
-## Mechanical sounds
-
-For recorded keyboard impacts, joystick clicks, and a power-switch rocker,
-install standalone `ffmpeg` and run:
-
-```bash
-python3 scripts/fetch-mechanical-sounds.py
+```json
+{
+  "host": { "binary": "/absolute/path/to/c64-host/zig-out/bin/c64-host" }
+}
 ```
 
-Sounds follow actual press/release transitions; holding a control stays
-quiet. The next newly started host uses the installed sounds. This does not
-alter a running C64. Disable individual layers with `--no-keyboard-sound`,
-`--no-joystick-sound`, or `--no-power-sound`; `--mute` silences all speakers.
-See [sound behavior, credits, and captures](docs/mechanical-sounds.md).
+This selects one executable, not a shell command. Invalid overrides fail
+without fallback. A healthy existing machine is attached unchanged; help
+and attach-only use do not require a locally installed executable.
+See [configuration and controls](docs/agent-harness.md).
+
+Mechanical sounds, licensed ROMs, core builds, and their provisioning are
+host-owned. The resident owns `assets/bookshelf/` and `assets/disks/`.
+Read-only FAT cards can be used alongside D64 floppies; see
+[SIDPLAY64 card provisioning](docs/sid-card.md). Use
+`./scripts/c64-pi --modem`, `--borderless`, or `--commentary` to request
+those features when starting a new host, without reconfiguring a live one.
 
 ## Download manuals
 
@@ -117,7 +85,7 @@ insertion, under `~/.local/state/c64-resident/disks/`. Saved images are
 reused unchanged across sessions, never reformatted. Storage box labels
 start empty; the model can name them with `label_disk`, independently of
 the opaque identifiers shown in C64 directory headers. See
-[disk layout and migration](docs/live-controls.md#disk-collection-and-persistence).
+[disk layout](docs/storage-layout.md).
 
 ## Start the resident
 
@@ -148,7 +116,7 @@ starting a new host; this does not reconfigure a host already running.
 ## Storage locations
 
 Provisioned resources live under Git-ignored `assets/`: software disks,
-manuals in `assets/bookshelf/`, and licensed ROMs in `assets/system/vice/`.
+and manuals in `assets/bookshelf/`. ROMs, cores, and sounds are host-owned.
 Mutable storage disks, host state, and logs live under
 `~/.local/state/c64-resident/` (`XDG_STATE_HOME` overrides the state root).
 Pi's profile, sessions, and work directory remain separate. See
@@ -164,7 +132,7 @@ operator overrides, and recovery records.
 - [Architecture](docs/architecture.md) and [test results](docs/results.md)
 - [Development checks](AGENTS.md)
 
-Project code and docs are [MIT-licensed](LICENSE), except for the explicitly
-GPL-2.0-only [native SD2IEC port](native/sd2iec/README.md).
+Resident code and docs are [MIT-licensed](LICENSE). The independent host
+contains separately licensed native dependencies.
 VICE, ROMs, and other assets have separate terms; see
 [third-party notices](THIRD_PARTY_NOTICES.md).

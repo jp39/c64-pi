@@ -9,7 +9,8 @@ export function isFirmware(value: unknown): value is Firmware {
   return value === "stock" || value === "jiffydos";
 }
 
-export async function availableFirmware(system: string): Promise<Firmware[]> {
+export async function availableFirmware(system?: string): Promise<Firmware[]> {
+  if (!system) return ["stock"];
   const files = [["JiffyDOS_C64.bin", 8192],
     ["JiffyDOS_1541-II.bin", 16384]] as const;
   try {

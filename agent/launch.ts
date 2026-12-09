@@ -11,6 +11,7 @@ import { hostPaths } from "./paths.ts";
 import { defaultDir, defaultPrompt, loadCharacterPrompt, prepareDirectory }
   from "./profile.ts";
 import { diagnostic } from "./diagnostics.ts";
+import { loadResidentConfig } from "./config.ts";
 
 const root = resolve(import.meta.dirname, "..");
 const fixed = new Set(["--session-dir", "--extension", "-e", "--tools", "-t",
@@ -112,7 +113,8 @@ async function launch(argv: string[]) {
   const turns = budget(options.get("--max-turns"), 1000);
   const paths = hostPaths();
   const stateDir = resolve(options.get("--host-state-dir") ?? paths.state);
-  const systemDir = resolve(options.get("--system-dir") ?? paths.system);
+  const systemDir = options.has("--system-dir") ?
+    resolve(options.get("--system-dir")!) : undefined;
   const socket = resolve(options.get("--socket") ??
     join(stateDir, "host.sock"));
   const manuals = resolve(options.get("--manual-dir") ??
@@ -123,7 +125,9 @@ async function launch(argv: string[]) {
   if (!Number.isInteger(historyMs) || historyMs < 1 || historyMs > 30000) {
     throw new Error("--history-ms must be an integer from 1 to 30000");
   }
+  const config = await loadResidentConfig(directory);
   const hostOptions: HostOptions = {
+    binary: config.host?.binary,
     historyMs, stateDir, systemDir,
     attach: options.has("--attach"), mute: options.has("--mute"),
     borderless: options.has("--borderless"),

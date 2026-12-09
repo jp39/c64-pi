@@ -1,5 +1,6 @@
 // Launcher startup, model-controlled power, and reuse without credentials.
 import assert from "node:assert/strict";
+import { resolveHostBinary } from "../config.ts";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { copyFile, mkdir, mkdtemp, writeFile, lstat }
@@ -9,19 +10,25 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Controller } from "../controller.ts";
 import { apiFixture, type Call } from "./fixture.ts";
 import { availableFirmware, type Firmware } from "../firmware.ts";
-import { hostPaths } from "../paths.ts";
+import { hostSystemDirectory } from "../host.ts";
 import { tmpdir } from "node:os";
 
 const root = resolve(import.meta.dirname, "../..");
 const output = await mkdtemp(join(tmpdir(), "c64-power-"));
 const system = join(output, "system");
 await mkdir(join(system, "vice"), { recursive: true });
-if ((await availableFirmware(hostPaths().system)).includes("jiffydos")) {
+const installedSystem = (await hostSystemDirectory())!;
+if ((await availableFirmware(installedSystem)).includes("jiffydos")) {
   for (const name of ["JiffyDOS_C64.bin", "JiffyDOS_1541-II.bin"]) {
-    await copyFile(join(hostPaths().system, "vice", name),
+    await copyFile(join(installedSystem, "vice", name),
       join(system, "vice", name));
   }
 }
+const profile = join(output, "config");
+await mkdir(profile, { mode: 0o700 });
+await writeFile(join(profile, "resident.json"), JSON.stringify({
+  host: { binary: await resolveHostBinary() },
+}));
 const socket = join(output, "host.sock");
 const controller = new Controller(socket);
 const call = (name: string, args: Record<string, unknown> = {}): Call =>
