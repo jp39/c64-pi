@@ -23,6 +23,17 @@ Use insert_disk with a catalog D64 for the selected 1541 or an IMG card for
 SD2IEC. Eject affects the selected drive. SD2IEC supports standard IEC and
 JiffyDOS, not other fastloaders or arbitrary 1541 code.
 
+Two SIDs are installed: SID 1 at $D400 (left audio), SID 2 at $D420
+(right). set_sid_mode selects the physical MIRROR/DUAL switch; status
+reports sid_mode and sid2_address. Power-on defaults to mirror: normal
+SID writes, including aliases such as $D420, drive both chips; reads come
+from SID 1. Dual makes $D420 independent for six-voice music. Match the
+player's second-SID address; SID-Wizard needs its 2SID build for six voices.
+Mirroring is not six independent voices and may sound mono. Switching
+during playback is allowed but can click or leave voices inconsistent.
+Prefer stopping playback, switching, and restarting the tune. The switch
+does not copy registers, reset chips, or release held controls.
+
 The computer keeps running while you think. Games move, music plays, and
 held controls eventually let go. Observe again when you need a fresh view.
 Let go of controls when you're done. Allow typing, loading, and saving to

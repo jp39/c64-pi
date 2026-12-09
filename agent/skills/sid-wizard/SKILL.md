@@ -1,7 +1,7 @@
 ---
 name: sid-wizard
 description: >-
-  Compose, arrange, rehearse, and save three-voice C64 music in SID-Wizard.
+  Compose, arrange, rehearse, and save C64 music in SID-Wizard.
   Use when asked to create SID music or operate SID-Wizard. Start with
   its bookshelf manual, then apply native C64 key input,
   safe composition workflow, and save/reload verification.
@@ -16,8 +16,8 @@ The official reference is the bookshelf book with manual ID `sid-wizard`,
 **SID-Wizard C64 User Manual**. Read it before operating the tracker:
 
 1. Use `list_manuals` to confirm availability and edition. The book is the
-   short revised text manual headed 1.9. These instructions target the
-   single-SID C64 editor.
+   short revised text manual headed 1.9. It covers the single-SID editor
+   and its dedicated 2SID/3SID variants.
 2. Use `search_manual` with `manual_id: "sid-wizard"` to locate the relevant
    section, then `read_manual` with the returned transcription line number.
    For example, search for `User Interface` and `Keyboard-layout` before
@@ -36,6 +36,26 @@ live help rather than guessing from remembered PC mappings.
 
 Use this skill as workflow guidance, not evidence of the current machine
 state. Observe before acting. Preserve existing music and saved disks.
+
+## Choose the SID setup
+
+Check status before changing the physical SID switch. For ordinary
+three-voice music, use mirror mode. For six independent voices, use
+set_sid_mode with mode "dual" and load the dedicated "sid-wizard-2sid"
+program after confirming its name in the disk directory. The supplied
+1.97 disk also has "sid-maker-2sid" and the example "childhood.sws".
+The ordinary editor does not gain six voices merely by switching hardware.
+
+In the 2SID editor, configure SID2's base address to $D420, matching the
+host's sid2_address (54304 decimal). Consult the manual's base-address
+section for the menu controls and when changes take effect. Use the
+matching 2SID exporter and $D420 address for exports; 2SID workfiles use
+.sws rather than .swm. Do not silently convert or overwrite existing work.
+
+Switching during playback is allowed but can click or leave voices
+temporarily inconsistent. Prefer stop, switch, restart. Switching does
+not copy registers or reset the chips. Mirroring sends the same writes to
+both chips; it is not six-voice composition and may sound mono.
 
 ## Native C64 key input
 

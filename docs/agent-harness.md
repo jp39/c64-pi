@@ -301,6 +301,12 @@ The character gets exactly these tools:
 - `label_disk`: set/change/clear a storage box label (up to 64 printable
   ASCII characters; empty clears). Labels persist separately from images,
   without changing disk identity, contents, insertion, or held input.
+- `set_sid_mode`: set the physical MIRROR/DUAL switch. Both SIDs stay
+  installed; MIRROR sends normal writes and aliases to both, DUAL addresses
+  SID 2 independently at $D420. SID 1 is left, SID 2 right. Switching during
+  playback is allowed, but stopping first is advised. No registers are
+  copied and no input is released. Status reports the mode/address; see
+  [SID routing](live-controls.md#mirror--dual-sid-switch).
 - `select_drive`: replace device-8 equipment with the 1541 or SD2IEC,
   without resetting RAM. Switch while I/O is idle, preferably at BASIC.
 - `insert_disk` / `eject_disk`: insert catalog media matching the selected
@@ -309,8 +315,9 @@ The character gets exactly these tools:
   `readonly:true` can also protect a storage floppy. See the
   [SD2IEC guide](../native/sd2iec/README.md) for SID-card provisioning.
 - `reset`: C64 recovery, preserving disk/eject intent but losing RAM.
-- `status`: keyboard/joystick/typing and selected drive/media state,
-  including `sd2iec_available`, not CPU/RAM inspection.
+- `status`: keyboard/joystick/typing, selected drive/media, and SID switch
+  state, including `sd2iec_available`, `sid_mode`, and `sid2_address`, not
+  CPU/RAM inspection.
 - `wait`: let the machine keep running for up to five seconds.
 - `list_manuals`, `search_manual`, `read_manual`: the curated bookshelf.
 - `read_skill`: bundled C64 instructions by fixed skill ID.
