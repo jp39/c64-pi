@@ -3,7 +3,7 @@
 """Validate the card made by make-sid-card.py on a disposable C64 host.
 
 Captures remain in a fresh output directory for visual title/clock checks.
-Active SID raster effects can make strict screen-text extraction unavailable.
+Text extraction may be unavailable for unsupported frame geometry.
 """
 
 import argparse
@@ -60,7 +60,7 @@ def snapshot(c, output, name):
     metadata, png, audio = c.observe(audio_ms=1000)
     (output / (name + ".png")).write_bytes(png)
     (output / (name + ".wav")).write_bytes(audio)
-    print(name, text or "Raster frame: inspect the PNG, not text", flush=True)
+    print(name, text or "Text unavailable: inspect the PNG", flush=True)
     return text, audio
 
 
