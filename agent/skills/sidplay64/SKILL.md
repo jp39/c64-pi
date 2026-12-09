@@ -1,13 +1,13 @@
 ---
 name: sidplay64
 description: >-
-  Play and curate SID music in SIDPLAY64 v1.21. Use for DJ sets,
+  Operate SIDPLAY64 v1.21 to play SID music. Covers
   player setup, SD2IEC browsing, subtunes, timers, automatic playback,
   and recovery. Includes native C64 controls and low-silence transitions.
 license: MIT
 ---
 
-# SIDPLAY64 listening and DJ workflow
+# SIDPLAY64 operation
 
 This guide targets v1.21, especially the non-REU SD2IEC build on this host.
 Inspect the live screen before acting; preserve existing work and playback.
@@ -26,8 +26,8 @@ matter; do not switch to screenshots merely because playback starts.
    The provisioned Ultimate SID Playlist card has the non-REU SD2IEC
    player, 1,096 tunes, and 26 populated numeric/letter folders. Do not
    assume this fixture is present or that its IDs or order are stable.
-3. Otherwise use the 1541 and a suitable music disk. Prefer Classic SID
-   Favourites when available. Choose the player from the visible directory.
+3. Otherwise use the 1541 and a suitable music disk. Choose the player
+   from the visible directory.
    Use the normal player for floppies and the SD2IEC build for cards, not
    a REU, SIDFX, or Ultimate-specific build without matching equipment.
 4. From BASIC, load the confirmed program with `LOAD "name",8,1`, wait for
@@ -39,21 +39,26 @@ Card insertion/ejection restarts its directory at root. A drive or media
 change may require a directory reload or restarting the player. The host's
 SD2IEC supports standard IEC and JiffyDOS; nested disk-image use is not
 validated here even though upstream SIDPLAY64 offers image browsing.
-Keep software assets unchanged; a conversational set list needs no save.
+Keep software assets unchanged.
 
 ## Answer setup questions deliberately
 
 - **Device:** normally 8. F1/F2 change the device; Return accepts it.
-- **Second SID:** answer no for ordinary single-SID music and use host
-  mirror mode. For two-SID music, use `set_sid_mode` with mode `dual` and
-  configure the player for SID 2 at $D420 (54304 decimal), matching the
-  host. Follow the visible address-entry prompt. A tune needing a different
-  fixed address is unsuitable unless relocation is supported. Three-SID
-  tunes need hardware not installed here. Prefer stop, switch, restart;
-  changing host mode during a tune can click or leave voices inconsistent.
-- **Skip SIDs with $0000 play address:** choose yes for a more dependable
-  automatic set. Such PSIDs and RSIDs can take over the machine and stop
-  the player's controls or sequencing. BASIC tunes can do so too.
+- **Second SID:** answer according to the available hardware and its
+  routing, as described in the host's operating instructions and status.
+  For independently addressed chips, answer yes and follow the visible
+  address-entry prompt, matching the second chip's configured base address.
+  This reproduces compatible two-SID songs' independent voices and stereo
+  parts rather than mirroring one chip. Single-SID songs also work with
+  this setup, but gain no extra voices or stereo parts. Mirrored chips do
+  not provide independent two-SID playback. A tune needing a different
+  fixed address is unsuitable unless relocation is supported. Multi-SID
+  tunes require enough independently addressed chips. Stop playback before
+  changing hardware routing and restart afterward to avoid clicks or
+  inconsistent voice state.
+- **Skip SIDs with $0000 play address:** yes excludes files that can take
+  over the machine and stop the player's controls or sequencing. Such
+  PSIDs and RSIDs, and BASIC tunes, can bypass normal player operation.
 - **Disable song lengths for modded SIDs:** choose no to retain injected
   durations. The provisioned collection includes these stamps. This does
   not mean every SID file has a known duration or will play correctly.
@@ -114,42 +119,24 @@ do not append a newline for these shortcuts. Use `type` for BASIC commands
 and filenames, not multi-key chords. After an uncertain command, inspect
 its outcome rather than silently replaying it.
 
-## Keep the music going while choosing the next track
+## Browsing during playback
 
-Keep silent intervals to the minimum without cutting tunes short. A DJ
-set is full-length listening, not a series of previews. Unless the user
-requests otherwise, let the current tune or chosen subtune reach its
-reliable displayed song length. If the length is unknown, allow at least
-three minutes of actual playback. A known shorter tune or confirmed
-playback failure can justify an earlier transition. The displayed TIMER
-is a sequencing threshold, not always a verified song length; retained
-injected lengths can supply per-song durations.
+The displayed CLOCK measures elapsed playback. The host runs in real time:
+one 5000 ms wait advances only five seconds. The displayed TIMER is a
+sequencing threshold, not always a verified song length; retained injected
+lengths can supply per-song durations.
 
-Check the player's elapsed CLOCK against the intended transition time.
-The host runs in real time; one 5000 ms wait advances only five seconds,
-not minutes. Repeat bounded wait calls and observe the clock periodically
-until it is time to transition. Do not treat a short observation, audio
-sample, or completed introduction as a completed song. If interrupted or
-out of task budget, leave playback running instead of rushing the set.
-
-Choose the successor while the current tune is still playing. Moving the
-cursor within the **already loaded directory** leaves playback running.
-Highlight the next track ahead of time, but do not press Return until the
-current tune has had its playback time. Highlighting is not a queue,
-preload, or crossfade.
+Moving the cursor within the **already loaded directory** leaves playback
+running. Highlighting a track is not a queue, preload, or crossfade;
+Return loads the highlighted entry.
 
 **Changing folders does interrupt playback in the v1.21 non-REU build.**
 Return on a folder, Delete to its parent, and Space to reload all reset
-playback and clear SID registers before directory I/O. Do not use them to
-search other folders while expecting the current tune to continue. Prefer
-a run of tracks in the current folder. If another folder is needed, plan
-the destination while listening, then navigate and load promptly at the
-transition rather than exploring in silence. Loading the next SID also
-takes time; do not promise gapless playback.
+playback and clear SID registers before directory I/O. Loading the next
+SID also takes time; the player does not provide gapless playback.
 
-Use Manual mode for a deliberately curated set and inspect its M indicator.
-Do not pause with F7, restart with F1, or use Restore just to decide what
-to play next. Subtune changes are musical transitions, not file browsing.
+Manual mode (the M indicator) leaves transitions under keyboard control
+instead of loading another tune when the timer expires.
 
 ## Subtunes, timing, and automatic sets
 
@@ -157,10 +144,8 @@ A SID file can contain multiple subtunes, such as a title theme, level
 music, or effects. Check the displayed current/total song numbers. Use
 native + / - to explore them; do not confuse subtunes with the next file
 in the directory. Changing subtunes cuts off the current music and resets
-its clock: apply the same playback-duration rule as for a new file, rather
-than cycling through subtunes after a few seconds. Some tunes mishandle
-subtune changes; a successful first subtune does not prove that every one
-is safe.
+its clock. Some tunes mishandle subtune changes; a successful first
+subtune does not prove that every one is safe.
 
 For automatic playback, use M until the display shows N (next file) or R
 (random file). Inspect the timer and adjust with comma/period as needed.
@@ -168,7 +153,7 @@ The next/random action occurs when the clock reaches the timer value;
 injected lengths can supply per-song durations if enabled at startup.
 Check what the screen actually shows rather than assuming a fixed duration,
 timer step, or sequencing across folders. X requests an immediate next or
-random load in those modes. Return to M for manual curation.
+random load in those modes. Return to M for manual control.
 
 Automatic playback is not a guarantee of an uninterrupted set: disk loads
 leave gaps, and RSIDs, $0000-play PSIDs, BASIC tunes, or incompatible files
@@ -195,10 +180,9 @@ playlist if all you have done is select Next or Random.
 - If the screen is blank but music continues, S may have hidden it. Try
   restoring the display before concluding that the machine has crashed.
 
-Verify playback with audio capture, not just an advancing clock or raster
-animation. Capture again after meaningful changes. Attribute titles and
-composers only when identified by the player or other available evidence.
-Keep introductions brief and never claim to hear uncaptured music.
+An advancing clock or raster animation does not prove audible playback.
+Audio capture can verify output; the player's title and composer fields
+can identify the loaded tune.
 
 ## Basis and limits
 

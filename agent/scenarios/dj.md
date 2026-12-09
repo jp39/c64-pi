@@ -17,15 +17,6 @@ from the visible directory rather than assuming a disk ID or filename.
 Learn the player's controls from its live screen or available help, and
 wait for drive activity to finish before changing disks.
 
-Check status for the SID switch. Use mirror for ordinary single-SID music.
-For two-SID music, select dual with set_sid_mode and configure the player
-for SID 2 at $D420 (54304 decimal), matching the host. A tune requiring a
-different fixed address is not compatible unless the player can relocate
-it; do not assume all multi-SID tunes work. Three-SID tunes need hardware
-not installed here. Prefer stopping playback before switching modes and
-restarting afterward; mid-song switching is allowed but may click or
-leave voices inconsistent.
-
 Build a set around the requested mood or theme, not a rapid preview of
 files or subtunes. Use Manual mode and verify the M indicator so an
 automatic timer cannot cut the current tune short. By default, let each
