@@ -265,6 +265,19 @@ export function createTools(controller: Controller, shelf: Bookshelf,
           "not its C64 directory name or a filename. Empty erases the text.",
       }) }),
     (args, signal) => control("label_disk", args, signal), true);
+  add("set_sid_mode", "Set the physical SID switch: mirror (default) " +
+    "sends normal SID writes and aliases to both chips; dual independently " +
+    "addresses SID 1 at $D400 and SID 2 at $D420. SID 1 is left, SID 2 " +
+    "right. Match the player's second-SID address or use SID-Wizard's " +
+    "2SID build. Switching during playback is allowed but can click or " +
+    "leave voices temporarily inconsistent; prefer stop, switch, restart. " +
+    "No register copying, reset, or input release occurs.",
+    object({ mode: T.Union([T.Literal("mirror"), T.Literal("dual")]) }),
+    async ({ mode }, signal) => {
+      const receipt = await controller.command("set_sid_mode", { mode },
+        signal);
+      return result({ ...receipt, sid_mode: mode, sid2_address: 0xd420 });
+    }, true);
   add("select_drive", "Replace the equipment at device 8 without resetting " +
     "the C64: choose the 1541 floppy drive or the read-only SD2IEC card " +
     "drive. Check status for sd2iec_available first. Switch while idle, " +
@@ -294,7 +307,7 @@ export function createTools(controller: Controller, shelf: Bookshelf,
     add(op, description, object(),
       (args, signal) => control(op, args, signal), true);
   }
-  add("status", "Check keyboard, joystick, disk, and typing state.", object(),
+  add("status", "Check input, disk, typing, and SID switch state.", object(),
     (_args, signal) => readers.status(signal), true);
   add("wait", "Let the computer run for up to five seconds.",
     object({ milliseconds: integer(0, 5000) }), async (args, signal) => {

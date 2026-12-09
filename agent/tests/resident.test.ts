@@ -17,8 +17,8 @@ const operating = await loadPrompt(operatingPrompt);
 
 const root = resolve(import.meta.dirname, "../..");
 const toolNames = ["power_on", "power_off", "power_status", "observe",
-  "type", "keys", "joystick", "list_disks", "label_disk", "select_drive",
-  "insert_disk", "eject_disk",
+  "type", "keys", "joystick", "list_disks", "label_disk", "set_sid_mode",
+  "select_drive", "insert_disk", "eject_disk",
   "reset", "status", "wait", "read_skill",
   "list_manuals", "search_manual", "read_manual"];
 

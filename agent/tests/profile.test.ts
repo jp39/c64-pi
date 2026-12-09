@@ -20,7 +20,7 @@ class FakeController extends Controller {
       state: { typing: false }, disks: [] },
     image: png, audio: Buffer.alloc(0) };
   }
-  override async command(op: string): Promise<Metadata> {
+  override async command(op: string, _args?: Metadata): Promise<Metadata> {
     this.actions.push(op);
     return { command: { status: "applied" } };
   }
@@ -248,6 +248,9 @@ test("tools reject additional properties and out-of-range controls",
       assert.equal(byName.has(name), false);
     }
     for (const [name, args] of [
+      ["set_sid_mode", {}],
+      ["set_sid_mode", { mode: "mono" }],
+      ["set_sid_mode", { mode: "dual", address: 0xde00 }],
       ["keys", { down: ["a"], duration_ms: true }],
       ["type", { text: "A", filename: "/etc/passwd" }],
       ["joystick", { port: 3, buttons: [] }],
@@ -271,4 +274,32 @@ test("tools reject additional properties and out-of-range controls",
       }, undefined, undefined, {} as any);
     }
     assert.deepEqual(controller.actions, ["label_disk", "label_disk"]);
+  });
+
+test("SID switch sends explicit modes and reports applied hardware",
+  async (t) => {
+    const controller = new FakeController();
+    const calls: unknown[] = [];
+    controller.command = async (op, args) => {
+      calls.push({ op, args });
+      return { command: { status: "applied" } };
+    };
+    const tools = createTools(controller, new Bookshelf(await temporary(t)),
+      () => assert.fail("Not a transport failure"));
+    const tool = tools.find((entry) => entry.name === "set_sid_mode")!;
+
+    for (const mode of ["dual", "mirror", "mirror"]) {
+      const output = await tool.execute("sid", { mode }, undefined,
+        undefined, {} as any);
+
+      const text = output.content.find((item) => item.type === "text")!;
+      assert.deepEqual(JSON.parse(text.text), {
+        command: { status: "applied" }, sid_mode: mode,
+        sid2_address: 0xd420,
+      });
+    }
+
+    assert.deepEqual(calls, ["dual", "mirror", "mirror"].map((mode) => ({
+      op: "set_sid_mode", args: { mode },
+    })));
   });
