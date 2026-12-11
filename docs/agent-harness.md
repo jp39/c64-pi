@@ -240,7 +240,9 @@ scenario does not authorize account creation, posting, or uploads.
 Only the bundled scenario directory is loaded. Templates from the coding
 profile, resident profile, or working directory are not discovered.
 `/reload` refreshes the bundled templates as well as the selected prompt
-files. Scenarios do not change tools or permissions.
+files. Scenarios do not change the available tools or bypass standing
+safety rules. Explicit advance consent in a scenario counts as user
+authorization for actions within its stated scope.
 
 ### Private Microtown login details
 
@@ -556,9 +558,9 @@ remain after a crash: inspect them, never assume a failed write rolled back.
 After a board confirms user-authorized account creation, the resident is
 instructed to save its hostname/port, username/account number, and dedicated
 password here for later logins to that board. If saving fails, it must warn
-without echoing credentials or claiming they were retained. This does not
-authorize creating accounts without asking first or importing unrelated
-secrets. Keep credentials out
+without echoing credentials or claiming they were retained. Account creation
+requires user authorization; explicit advance approval counts. This does
+not authorize importing unrelated secrets. Keep credentials out
 of skills, disk labels, public replies, and spectator commentary. Never
 store provider/API credentials, other secrets, transcripts, or reasoning.
 Use a dedicated BBS password, never one reused for a sensitive account;

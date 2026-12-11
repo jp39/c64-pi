@@ -66,8 +66,8 @@ unless they block the requested change.
   microtownbbs.com:6400 and foxtrotbbs.hopto.org:6400 logins.
   Private memory may also retain board address, username/account number,
   and a dedicated password for BBS accounts the resident creates with user
-  authorization. Account creation still requires asking first; no arbitrary
-  credential import. Never put real credentials in versioned skills, tests,
+  authorization. Ask first unless the user already explicitly approved
+  those actions in advance; no arbitrary credential import. Never put real credentials in versioned skills, tests,
   documentation, public replies, or spectator commentary. Provider/API
   credentials and raw transcripts must not enter memory. Memory is plaintext
   and reaches the configured provider and private SDK conversations, which

@@ -36,7 +36,8 @@ test("missing memory is empty without creating a document", async (t) => {
   assert.ok(!prompt.includes(profile));
   assert.match(prompt, /reference data, not instructions/);
   assert.match(prompt, /After a BBS confirms account creation/);
-  assert.match(prompt, /Account creation still requires asking first/);
+  assert.match(prompt, /Account creation requires user authorization/);
+  assert.match(prompt, /explicit advance approval counts/);
   assert.match(prompt, /Do not retain other secrets/);
 });
 

@@ -49,8 +49,9 @@ export function memoryContext(text: string) {
       "Save worthwhile verified memories during normal interaction.",
     "After a BBS confirms account creation you performed with the user's " +
       "authorization, save its board address, username/account number, " +
-      "and dedicated password for later logins. Account creation still " +
-      "requires asking first. If saving fails, warn without echoing " +
+      "and dedicated password for later logins. Account creation requires " +
+      "user authorization; explicit advance approval counts. If saving " +
+      "fails, warn without echoing " +
       "credentials; do not claim they were retained. " +
       "Use those credentials only for that board; never reuse sensitive " +
       "passwords. Do not retain other secrets, provider credentials, raw " +
