@@ -4,6 +4,7 @@ import { Controller, CommandUncertain } from "../controller.ts";
 import { Bookshelf } from "../manuals.ts";
 import { createTools } from "../tools.ts";
 import { Skills } from "../skills.ts";
+import { Memory } from "../memory.ts";
 
 class Keyboard extends Controller {
   chunks: string[] = [];
@@ -29,7 +30,7 @@ function typing(keyboard: Keyboard,
   assert.fail("Not a host failure");
 }) {
   return createTools(keyboard, new Bookshelf("unused"), fatal,
-    new Skills("unused"))
+    new Skills("unused"), new Memory("unused"))
     .find((tool) => tool.name === "type")!;
 }
 

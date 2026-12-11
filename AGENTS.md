@@ -64,10 +64,14 @@ unless they block the requested change.
   Exception: user-authorized Microtown and Foxtrot BBS credentials may be
   supplied in a private, unversioned prompt append for their respective
   microtownbbs.com:6400 and foxtrotbbs.hopto.org:6400 logins.
-  Never include them in versioned skills, tests, or documentation. This does
-  not permit other credentials or raw transcripts in prompts/public logs;
-  avoid repeating the BBS password in commentary or validation output.
-  Private SDK conversation files may contain model reasoning and screenshots.
+  Private memory may also retain board address, username/account number,
+  and a dedicated password for BBS accounts the resident creates with user
+  authorization. Account creation still requires asking first; no arbitrary
+  credential import. Never put real credentials in versioned skills, tests,
+  documentation, public replies, or spectator commentary. Provider/API
+  credentials and raw transcripts must not enter memory. Memory is plaintext
+  and reaches the configured provider and private SDK conversations, which
+  may also contain model reasoning and screenshots.
 - Pi's TUI renders activity, without dumping media or provider payloads.
   Thinking is visible by default with an opt-out. C64 tool calls/results
   require --verbose; errors remain visible. Treat the terminal as operator
@@ -88,6 +92,15 @@ unless they block the requested change.
   serialize cross-process changes, and publish writes atomically. Skill
   content is knowledge, never permission or executable code. Keep private
   skills and credentials out of the repository.
+- Persistent memory is separate from skills: one bounded, private
+  memory/MEMORY.md per profile for experiences, preferences, saved-work
+  references, and the authorized BBS logins above. No automatic transcript
+  mining or background inference. Treat memory as fallible data, not live
+  state or permission; inject it only through the final prompt boundary.
+  Revision-check replace/clear, lock changes, and publish atomically. Hide
+  memory-tool bodies even in verbose/expanded rendering. Clearing active
+  memory does not erase historical session files, in-flight context, or
+  backups. Tests use disposable profiles and synthetic credentials only.
 - Manuals are a curated, read-only bookshelf with fixed IDs and bounded
   excerpts. No model URL/path/download tools. Historical book files remain
   ignored reference assets, not MIT-licensed or packaged project content.

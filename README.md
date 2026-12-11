@@ -109,6 +109,12 @@ list, read, create, update, and delete them without generic file access.
 New profiles start empty; learned or imported skills, edits, and deletions
 survive restart and updates. See [C64 skills](docs/agent-harness.md#c64-skills).
 
+Separate [persistent memory](docs/agent-harness.md#persistent-memory) keeps
+experiences, preferences, and saved-work references in the private profile's
+`memory/MEMORY.md`. It may retain dedicated login details for BBS accounts
+the resident creates with your authorization. This is plaintext sent to the
+model provider and potentially retained in private sessions, not a vault.
+
 The resident uses the C64 theme by default. Change it in Pi under
 `/settings` → **Theme**. Use `/c64` to preview tool results without asking
 the model.

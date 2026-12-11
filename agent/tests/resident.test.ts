@@ -12,16 +12,18 @@ import { apiFixture, type Call } from "./fixture.ts";
 import { maxToolCalls } from "../tools.ts";
 import { Controller } from "../controller.ts";
 import { Skills, skillCatalog } from "../skills.ts";
+import { Memory, memoryContext } from "../memory.ts";
 import { loadPrompt, operatingPrompt } from "../profile.ts";
 
 const operating = await loadPrompt(operatingPrompt);
 
 const root = resolve(import.meta.dirname, "../..");
-const initialCatalog = skillCatalog([]);
+const initialCatalog = `${skillCatalog([])}\n\n${memoryContext("")}`;
 const toolNames = ["power_on", "power_off", "power_status", "observe",
   "type", "keys", "joystick", "list_disks", "label_disk", "set_sid_mode",
   "select_drive", "insert_disk", "eject_disk",
   "reset", "status", "wait", "list_skills", "read_skill", "skill_manage",
+  "memory_read", "memory_manage",
   "list_manuals", "search_manual", "read_manual"];
 
 async function resident(t: TestContext, url: string,
@@ -340,6 +342,97 @@ test("resident edits learned skills, creates skills, and keeps changes",
     assert.ok(!system.includes("Verified BASIC procedure"));
     assert.ok(!JSON.stringify(reopened.requests).includes(profile));
   });
+
+test("private BBS memory survives restart and clears from the next prompt",
+  async (t) => {
+    const saved = "# Authorized BBS account (synthetic fixture)\n" +
+      "Board: fixture.invalid:6400\nUsername: fixture-bbs-user\n" +
+      "Password: fixture-only-bbs-password\n";
+    const hostRequests: Record<string, any>[] = [];
+    const previous = (body: any) => JSON.parse(body.messages.filter(
+      (message: any) => message.role === "tool").at(-1).content);
+    const api = await apiFixture((body, turn) => {
+      if (turn === 1) return [{ name: "memory_read", args: {} }];
+      if (turn === 2) {
+        assert.equal(previous(body).text, "");
+        return [{ name: "memory_manage", args: { action: "replace",
+          text: saved, revision: previous(body).revision } }];
+      }
+      if (turn === 3) return [{ name: "memory_read", args: {} }];
+      assert.equal(previous(body).text, saved);
+      return [];
+    });
+    t.after(api.close);
+
+    const first = await resident(t, api.url, (socket) =>
+      hostFixture(t, socket, hostRequests), ["--verbose", "--commentary"]);
+
+    assert.equal(first.code, 0, first.output);
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, 4);
+    const profile = join(first.directory, "profile");
+    assert.equal((await new Memory(profile).read()).text, saved);
+    const reopened = await apiFixture((body, turn) => {
+      assert.ok(body.messages[0].content.includes("fixture-only-bbs-password"));
+      if (turn === 1) return [{ name: "memory_read", args: {} }];
+      if (turn === 2) {
+        assert.equal(previous(body).text, saved);
+        return [{ name: "memory_manage", args: { action: "clear",
+          revision: previous(body).revision } }];
+      }
+      return [];
+    });
+    t.after(reopened.close);
+    const second = await resident(t, reopened.url, undefined,
+      ["--agent-dir", profile, "--verbose"]);
+
+    assert.equal(second.code, 0, second.output);
+    assert.deepEqual(reopened.failures, []);
+    assert.equal(reopened.requests.length, 3);
+    assert.equal((await new Memory(profile).read()).text, "");
+    const cleared = await apiFixture(() => []);
+    t.after(cleared.close);
+    const third = await resident(t, cleared.url, undefined,
+      ["--agent-dir", profile]);
+
+    assert.equal(third.code, 0, third.output);
+    assert.deepEqual(cleared.failures, []);
+    assert.equal(cleared.requests[0].messages[0].content,
+      `${third.prompt}\n\n${initialCatalog}`);
+    for (const result of [first, second, third]) {
+      assert.ok(!result.output.includes("fixture-bbs-user"));
+      assert.ok(!result.output.includes("fixture-only-bbs-password"));
+    }
+    const captions = hostRequests.filter((request) =>
+      request.op === "commentary");
+    assert.ok(captions.some((request) => request.text === "Good night."));
+    assert.ok(!JSON.stringify(captions).includes("fixture-only-bbs-password"));
+    for (const body of [...api.requests, ...reopened.requests]) {
+      assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
+        toolNames);
+      assert.ok(!JSON.stringify(body).includes(profile));
+      assert.ok(!JSON.stringify(body).includes("inherited-private-context"));
+    }
+  });
+
+test("unsafe memory stops the resident before inference", async (t) => {
+  const api = await apiFixture(() => []);
+  t.after(api.close);
+  const prepare = async (socket: string) => {
+    const profile = join(socket, "..", "profile");
+    await mkdir(join(profile, "memory"), { recursive: true, mode: 0o700 });
+    await writeFile(join(profile, "memory", "MEMORY.md"), "A".repeat(8193));
+    await hostFixture(t, socket, []);
+  };
+
+  const { code, output, directory } = await resident(t, api.url, prepare);
+
+  assert.notEqual(code, 0, output);
+  assert.deepEqual(api.failures, []);
+  assert.equal(api.requests.length, 0);
+  assert.match(output, /Memory exceeds 8 KiB/);
+  assert.ok(!output.includes(join(directory, "profile")));
+});
 
 for (const commentary of [false, true]) {
   test(`public reply forwarding is opt-in (commentary=${commentary})`,

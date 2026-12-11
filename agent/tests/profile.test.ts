@@ -8,6 +8,7 @@ import { Controller, type Metadata } from "../controller.ts";
 import { Bookshelf } from "../manuals.ts";
 import { createTools } from "../tools.ts";
 import { Skills } from "../skills.ts";
+import { Memory } from "../memory.ts";
 import { defaultPrompt, operatingPrompt, loadCharacterPrompt, loadPrompt,
   prepareDirectory } from "../profile.ts";
 import { png } from "./fixture.ts";
@@ -242,7 +243,7 @@ test("observation requires an explicit text boolean", async (t) => {
   });
   const tools = createTools(controller, new Bookshelf(await temporary(t)),
     () => assert.fail("Not a transport failure"),
-    new Skills(await temporary(t)));
+    new Skills(await temporary(t)), new Memory(await temporary(t)));
   const observe = tools.find((tool) => tool.name === "observe")!;
   const call = (args: unknown) => observe.execute("id", args as never,
     undefined, undefined, {} as any);
@@ -274,7 +275,7 @@ test("tools reject additional properties and out-of-range controls",
     const controller = new FakeController();
     const tools = createTools(controller, new Bookshelf(await temporary(t)),
       () => assert.fail("Not a transport failure"),
-      new Skills(await temporary(t)));
+      new Skills(await temporary(t)), new Memory(await temporary(t)));
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     for (const name of ["bash", "read", "write", "codemode", "fetch_manual"]) {
       assert.equal(byName.has(name), false);
@@ -318,7 +319,7 @@ test("SID switch sends explicit modes and reports applied hardware",
     };
     const tools = createTools(controller, new Bookshelf(await temporary(t)),
       () => assert.fail("Not a transport failure"),
-      new Skills(await temporary(t)));
+      new Skills(await temporary(t)), new Memory(await temporary(t)));
     const tool = tools.find((entry) => entry.name === "set_sid_mode")!;
 
     for (const mode of ["dual", "mirror", "mirror"]) {

@@ -15,7 +15,7 @@ host installation.
 | Request serialization, SSE, image messages, model calls | Pi providers |
 | Conversation storage, resume, context compaction | Pi sessions |
 | Model/tool conversation loop and tool execution | Pi agent/session |
-| Character, curated books/skills, screen/control tools | Resident application |
+| Character, books/skills, private memory, C64 tools | Resident application |
 | Native startup, socket framing, input expiry/receipts | C64 adapter/host |
 | Private config and explicit resource/tool selection | Resident application |
 | Turn/time budget and uncertain-action stop | Resident safety policy |
@@ -32,8 +32,9 @@ screen.
 
 The extension is a narrow Pi adapter. A final `context_with_system`
 projection keeps Pi's appended coding/working-directory context out of the
-character prompt and profile skill catalog. Tool declarations include only
-the fixed C64 bookshelf, bounded skill reader/manager, and controls. Session start
+character prompt, profile skill catalog, and bounded private memory.
+Tool declarations include only the fixed C64 bookshelf, bounded skill and
+memory tools, and controls. Session start
 rejects a working directory or persistent session outside the resident
 profile and scans resumed history for non-C64 calls.
 
@@ -84,7 +85,12 @@ uncertain native command. See
 The extension keeps the original safety policies: bounded tool batches,
 no duplicate call IDs (including resumed history), an image-capable model,
 operator time/turn limits, and an immediate stop after an uncertain native
-mutation. C64/bookshelf/profile-skill tools are the only model tools. `!`
+mutation. C64/bookshelf/profile-skill/private-memory tools are the only
+model tools. Memory is fallible data, not permissions or current machine
+state; its tools never accept paths. Memory bodies are hidden from tool
+rendering even when verbose/expanded. Authorized newly created BBS logins
+may live in plaintext memory and reach the provider/private sessions;
+this is not a credential vault or a guarantee against model disclosure. `!`
 remains an operator-facing stock Pi feature, not a model capability.
 
 See [verification](results.md) for automated coverage and manually checked

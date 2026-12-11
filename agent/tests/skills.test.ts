@@ -8,6 +8,7 @@ import { Skills, skillCatalog, skillCountLimit } from "../skills.ts";
 import { createTools } from "../tools.ts";
 import { Bookshelf } from "../manuals.ts";
 import { Controller } from "../controller.ts";
+import { Memory } from "../memory.ts";
 
 function text(id = "test-workflow", description = "A verified workflow.",
   body = "# Procedure\n\nCheck the screen.\n") {
@@ -259,9 +260,10 @@ test("skill count and complete document size are bounded", async (t) => {
 
 test("skill tools work without a host and reject unsafe argument shapes",
   async (t) => {
-    const { skills } = await temporary(t);
+    const { profile, skills } = await temporary(t);
     const tools = createTools(new Controller("must-not-connect"),
-      new Bookshelf("unused"), () => assert.fail("No host calls"), skills);
+      new Bookshelf("unused"), () => assert.fail("No host calls"), skills,
+      new Memory(profile));
     const call = async (name: string, args: unknown) => {
       const output = await tools.find((tool) => tool.name === name)!
         .execute("id", args as never, undefined, undefined, {} as any);

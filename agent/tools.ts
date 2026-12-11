@@ -1,4 +1,4 @@
-// The model sees only these tools. Paths and credentials are operator inputs.
+// Only scoped C64, knowledge, and private memory tools reach the model.
 import { Type as T, type TSchema } from "typebox";
 import { Value } from "typebox/value";
 import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
@@ -7,6 +7,7 @@ import { Controller, RemoteError } from "./controller.ts";
 import { Bookshelf, sources } from "./manuals.ts";
 import { Skills, skillIdPattern, skillLimit } from "./skills.ts";
 import { HostPowerUncertain, type HostPower } from "./host.ts";
+import { Memory, memoryLimit } from "./memory.ts";
 
 // One limit drives both admission and the model-visible instructions.
 export const maxToolCalls = 32;
@@ -75,7 +76,7 @@ const names = T.Optional(T.Array(T.String({ minLength: 1, maxLength: 9 }), {
 }));
 
 export function createTools(controller: Controller, shelf: Bookshelf,
-  fatal: (error: Error) => void, skills: Skills,
+  fatal: (error: Error) => void, skills: Skills, memory: Memory,
   power?: HostPower): ToolDefinition[] {
   const tools: ToolDefinition[] = [];
   const add = (name: string, description: string, parameters: TSchema,
@@ -347,6 +348,26 @@ export function createTools(controller: Controller, shelf: Bookshelf,
         text: skillText, revision }),
       object({ action: T.Literal("delete"), skill_id: skillId, revision }),
     ]), async (args) => result(await skills.manage(args)));
+
+  add("memory_read", "Read private persistent memory and its current " +
+    "revision before editing. Missing memory is empty. At most 8 KiB. " +
+    "Works while powered off; no paths. Content may include authorized " +
+    "BBS login details; never echo it in replies or commentary.",
+    object(), async () => result(await memory.read()));
+  add("memory_manage", "Replace or clear private persistent memory using " +
+    "the revision from memory_read. Replace sends the complete document, " +
+    "at most 8 KiB of UTF-8. Stale changes are refused; read again, never " +
+    "overwrite blindly. Save concise verified experiences, preferences, " +
+    "and saved-work references, not procedures (use skills). May retain " +
+    "login details only for BBS accounts you create with user authorization. " +
+    "No other secrets, transcripts, or private reasoning. Never echo " +
+    "credentials in public replies. Clear does not erase session history " +
+    "or backups. Works while powered off; no paths or extra permissions.",
+    T.Union([
+      object({ action: T.Literal("replace"), text: T.String({
+        maxLength: memoryLimit }), revision }),
+      object({ action: T.Literal("clear"), revision }),
+    ]), async (args) => result(await memory.manage(args)));
 
   const manual = T.Union(Object.keys(sources).map((id) => T.Literal(id)));
   const start = T.Optional(integer(1, 100000));

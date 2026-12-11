@@ -11,6 +11,7 @@ import { registerC64Command } from "./debug-commands.ts";
 import { HostPower, HostPowerUncertain } from "./host.ts";
 import { loadCharacterPrompt } from "./profile.ts";
 import { Skills, skillCatalog } from "./skills.ts";
+import { Memory, memoryContext } from "./memory.ts";
 import { diagnostic, terminalText } from "./diagnostics.ts";
 import { Commentary } from "./commentary.ts";
 
@@ -48,12 +49,18 @@ export default function c64Extension(pi: ExtensionAPI) {
   const stop = (error: Error) => {
     failure ??= error;
     current?.abort();
-    current?.ui.notify(error instanceof CommandUncertain ?
+    const message = error instanceof CommandUncertain ?
       `Command ${error.commandId} uncertain. Inspect before repeating.` :
-      diagnostic(error), "error");
+      diagnostic(error);
+    if (current?.hasUI) current.ui.notify(message, "error");
+    else console.error(message);
   };
   const skills = new Skills(directory);
-  const tools = createTools(controller, shelf, stop, skills, power);
+  const memory = new Memory(directory);
+  const buildPrompt = async () => `${character}\n\n` +
+    `${skillCatalog(await skills.list())}\n\n` +
+    memoryContext((await memory.read()).text);
+  const tools = createTools(controller, shelf, stop, skills, memory, power);
   const names = tools.map((tool) => tool.name);
   registerC64Command(pi, controller, () => power.requireOn());
 
@@ -66,6 +73,10 @@ export default function c64Extension(pi: ExtensionAPI) {
     },
     renderShell: "self",
     renderCall(args, _theme, ctx) {
+      if (tool.name.startsWith("memory_")) {
+        return verbose || ctx.expanded ?
+          new Text(`${tool.name} [private content hidden]`, 0, 0) : empty();
+      }
       return verbose || ctx.expanded ? new Text(`${tool.name} ` +
         terminalText(JSON.stringify(args)).slice(0, 240), 0, 0) : empty();
     },
@@ -80,6 +91,9 @@ export default function c64Extension(pi: ExtensionAPI) {
         return new Text(diagnostic(new Error(reason)), 0, 0);
       }
       if (!verbose && !ctx.expanded) return empty();
+      if (tool.name.startsWith("memory_")) {
+        return new Text("Memory result [private content hidden]", 0, 0);
+      }
       const text = result.content.map((part) => part.type === "text" ?
         terminalText(part.text, 65536) : "[image payload omitted]").join("\n");
       return new Text(text, 0, 0);
@@ -112,7 +126,7 @@ export default function c64Extension(pi: ExtensionAPI) {
       character = await loadCharacterPrompt(
         process.env.C64_SYSTEM_PROMPT ?? "", directory);
       await skills.initialize();
-      prompt = `${character}\n\n${skillCatalog(await skills.list())}`;
+      prompt = await buildPrompt();
       commentary?.close();
       commentary = process.env.C64_COMMENTARY === "1" ?
         new Commentary((caption, signal) =>
@@ -145,7 +159,7 @@ export default function c64Extension(pi: ExtensionAPI) {
     current = ctx;
     if (failure) { ctx.abort(); return { systemPrompt: prompt }; }
     try {
-      prompt = `${character}\n\n${skillCatalog(await skills.list())}`;
+      prompt = await buildPrompt();
     } catch (error) {
       stop(error as Error);
       return { systemPrompt: prompt };

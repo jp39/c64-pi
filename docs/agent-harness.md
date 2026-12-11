@@ -124,6 +124,7 @@ It contains its own:
 - `SYSTEM.md`: optional replacement character prompt.
 - `SYSTEM_APPEND.md`: optional private instructions appended to that prompt.
 - `skills/`: private, editable C64 skills, shared across this profile.
+- `memory/MEMORY.md`: private persistent memory, created on first write.
 - `sessions/`: private Pi conversation files.
 - `work/`: a neutral working directory, not the source-code repository.
 
@@ -148,8 +149,8 @@ provider keys and `PI_*`/`C64_*` runtime variables before starting Pi.
 cache warming.
 
 A final `context_with_system` projection supplies exactly the character
-prompt (with selected additions), profile skill catalog, and fixed C64
-declarations, removing Pi's appended coding/working-directory context.
+prompt (with selected additions), profile skill catalog, private memory,
+and fixed C64 declarations, removing Pi's appended coding/working-directory context.
 Session start rejects a cwd or
 persistent session outside the profile and scans resumed history for
 non-C64 tool calls. `/new` and
@@ -182,9 +183,11 @@ A custom file replaces the story completely. The final prompt order is:
    activity.
 3. `SYSTEM_APPEND.md` from the resident config directory, if present.
 4. The profile skill catalog and skill-management guidance.
+5. Private persistent memory and its handling rules.
 
-No working-directory files are discovered. Keep any BBS credentials in
-the private append, not in bundled prompt files.
+No working-directory files are discovered. Existing authorized BBS logins
+can use the private append; newly created authorized BBS accounts can use
+[persistent memory](#persistent-memory). Never put logins in bundled files.
 
 Each file must be nonempty UTF-8 and at most 64 KiB. A missing append file
 is fine; an invalid or unreadable selected file stops startup rather than
@@ -335,14 +338,16 @@ The character gets exactly these tools:
 - `list_skills`: skill IDs, descriptions, and current revisions.
 - `read_skill`: a complete skill document and its revision, by skill ID.
 - `skill_manage`: create, update, or delete a profile skill.
+- `memory_read`: private memory text and its current revision.
+- `memory_manage`: revision-checked replacement or clearing of memory.
 
-Only the power, bookshelf, and skill tools work when the C64 is off. An
+Power, bookshelf, skill, and memory tools work when the C64 is off. An
 occupied socket that doesn't answer is `unknown`, not `off`; the resident
 won't
 remove the socket or start a competing host.
 
 No shell, evaluator, general RPC, arbitrary file reader/writer, URL fetch,
-web search, or credential tool is registered. Parameters reject additional
+web search, or general credential-store tool is registered. Parameters reject additional
 fields and constrain ranges. The native host independently validates every
 request and owns input expiry. All tools execute sequentially, at most 32
 calls per assistant response across all tools. Every tool description states
@@ -512,6 +517,70 @@ change tools, use host files, or bypass standing safety guidance.
 A running resident needs an idle `/reload` or restart to load this feature;
 neither resets the C64.
 
+## Persistent memory
+
+Memory is separate from skills: skills describe how to do things; memory
+retains concise experiences, preferences, and references to saved work.
+It lives at `<profile>/memory/MEMORY.md`, at most **8 KiB of UTF-8**.
+It starts empty, with no imported content or file created until a write.
+The main model can save worthwhile verified memories during normal work.
+There is no background extractor, extra model call, transcript index,
+daily journal, embedding service, or cross-profile sharing.
+
+The full bounded text is included as JSON reference data after the skill
+catalog through the resident's final prompt boundary. It is not authority,
+permission, or proof of the current machine state. Memory refreshes at
+session start and the next agent run; `memory_read` reads current storage
+immediately. A custom story does not bypass these handling rules.
+
+Tools work while the C64 is off:
+
+- `memory_read({})` returns `{text, revision}`. Missing memory is empty.
+- `memory_manage({action:"replace", text, revision})` replaces the whole
+  document. Empty text is allowed.
+- `memory_manage({action:"clear", revision})` writes an empty document.
+
+Read before editing and use its SHA-256 revision. Stale replacements and
+clears fail instead of overwriting newer edits. Keep the document concise;
+oversized writes fail, and oversized/unsafe existing files stop inference
+rather than injecting truncated or silently missing memory. Reads reject
+symlinks, hard links, nonregular files, invalid UTF-8, and display controls.
+New directories/files are owner-only. Writes use a profile lock, synced
+staging file, atomic replacement, and directory syncs. A busy lock fails
+without retries; stop profile users and inspect storage before removing an
+empty stale `<profile>/.memory-lock/`. Hidden `.memory-write-*` files can
+remain after a crash: inspect them, never assume a failed write rolled back.
+
+### BBS credentials and privacy
+
+After a board confirms user-authorized account creation, the resident is
+instructed to save its hostname/port, username/account number, and dedicated
+password here for later logins to that board. If saving fails, it must warn
+without echoing credentials or claiming they were retained. This does not
+authorize creating accounts without asking first or importing unrelated
+secrets. Keep credentials out
+of skills, disk labels, public replies, and spectator commentary. Never
+store provider/API credentials, other secrets, transcripts, or reasoning.
+Use a dedicated BBS password, never one reused for a sensitive account;
+the BBS connection is unencrypted.
+
+**This is plaintext memory, not an encrypted vault.** Its contents,
+including saved BBS credentials, are sent to the configured model provider
+as part of the prompt and can enter private Pi session files. Memory-tool
+arguments/results are hidden even in verbose/expanded TUI views, but
+ordinary `type` traces, BBS screen observations, model replies, and
+provider-exposed thinking can still disclose login details. Do not treat
+the terminal or verbose output as safe for public broadcasting.
+
+Memory is shared across this profile's sessions, including ephemeral runs;
+resume, branching, and compaction do not roll changes back. Operators may
+edit the Markdown directly (coordinate with running writers) or remove
+the file to empty memory. Clearing changes active storage immediately and
+the injected text on the next agent run; it does not redact the already
+running prompt, old tool results, private session files, or backups. The
+model is told not to reconstruct forgotten memories from history unless
+asked. Back up/protect this file like other private account data.
+
 ## Other models and compatible APIs
 
 Use Pi's native providers through `--provider`, with their supported auth,
@@ -553,9 +622,11 @@ Not every model exposes it, and this cannot reveal hidden internal reasoning
 or decrypt stored reasoning state. Treat the terminal as operator output,
 not a default public broadcast feed.
 
-C64 tool rows normally collapse to errors and status. `--verbose` shows each
-call and its text result. JSON results are pretty-printed by Pi; credential-
-shaped text and terminal controls are filtered by the extension's renderer.
+C64 tool rows normally collapse to errors and status. `--verbose` shows
+calls and text results, except memory-tool bodies, which always stay hidden.
+JSON results are pretty-printed by Pi; terminal controls are filtered by
+the extension's renderer. Ordinary typing and BBS observations can contain
+passwords; the renderer is not a general secret detector.
 Images stay inline/omitted according to Pi rather than being dumped as
 base64. Errors always include a bounded, privacy-filtered explanation.
 Startup prints the selected system-prompt path so overrides are visible.
@@ -656,9 +727,10 @@ logs**. Protect them like other private conversations. API credentials are
 kept in the separate Pi credential store, never supplied to model tools or
 messages. Public assistant text is printed normally. The operator TUI also
 shows provider-exposed thinking by default, and tool-result text only with
-`--verbose`, as described above. Raw provider bodies, encrypted
-reasoning, credentials, and raw error responses are never intentionally
-streamed to the terminal.
+`--verbose`, as described above. Memory-tool bodies remain hidden, but
+login typing, BBS observations, and model-generated text can still contain
+credentials. Raw provider bodies, encrypted reasoning state, and raw error
+responses are not intentionally streamed to the terminal.
 
 Both per-task budgets default to unlimited. Omitting `--max-turns` or
 `--seconds`, or using `infinite`, disables that limit. To cap a task use

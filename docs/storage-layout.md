@@ -15,7 +15,13 @@ An explicit `--agent-dir` selects an isolated profile. No coding profile is
 imported. Profile-owned skills live in `skills/<id>/SKILL.md`, not in the
 repository or host state. They are shared across profile sessions, editable
 through bounded tools, and preserved across repository updates. New
-collections start empty; skills are learned or explicitly imported. See
+collections start empty; skills are learned or explicitly imported.
+Separate `memory/MEMORY.md` holds at most 8 KiB of private persistent memory,
+including login details for user-authorized BBS accounts the resident
+creates. It is plaintext, shared across profile sessions, and created on
+first write. Clearing it does not erase historical session files/backups.
+No coding-agent memory is imported. Protect/back up memory as private data.
+See
 [resident configuration](agent-harness.md).
 
 Host mutable state remains `$XDG_STATE_HOME/c64-resident/`, falling back to
