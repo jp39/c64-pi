@@ -104,6 +104,11 @@ the model should still wait for BASIC's READY prompt before typing.
 Use `/logout` to sign out. Exiting Pi leaves the C64 running. Reopen a
 conversation with `./scripts/c64-pi --resume`.
 
+Skills persist in the private profile's `skills/` folder. The resident can
+list, read, create, update, and delete them without generic file access.
+New profiles start empty; learned or imported skills, edits, and deletions
+survive restart and updates. See [C64 skills](docs/agent-harness.md#c64-skills).
+
 The resident uses the C64 theme by default. Change it in Pi under
 `/settings` → **Theme**. Use `/c64` to preview tool results without asking
 the model.

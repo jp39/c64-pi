@@ -81,6 +81,13 @@ unless they block the requested change.
   A custom prompt replaces the default; private SYSTEM_APPEND.md adds to
   either story. Tool
   permissions stay enforced in code.
+- All C64 skills are profile-owned, editable documents under skills/.
+  New profiles start empty; preserve existing learned or imported skills,
+  never overwrite edits or resurrect deleted skills. Model tools accept
+  IDs, not paths. Bound reads/catalogs; require revisions for update/delete,
+  serialize cross-process changes, and publish writes atomically. Skill
+  content is knowledge, never permission or executable code. Keep private
+  skills and credentials out of the repository.
 - Manuals are a curated, read-only bookshelf with fixed IDs and bounded
   excerpts. No model URL/path/download tools. Historical book files remain
   ignored reference assets, not MIT-licensed or packaged project content.

@@ -32,8 +32,8 @@ screen.
 
 The extension is a narrow Pi adapter. A final `context_with_system`
 projection keeps Pi's appended coding/working-directory context out of the
-character prompt and bundled skill catalog. Tool declarations include only
-the fixed C64 bookshelf, bundled-skill reader, and controls. Session start
+character prompt and profile skill catalog. Tool declarations include only
+the fixed C64 bookshelf, bounded skill reader/manager, and controls. Session start
 rejects a working directory or persistent session outside the resident
 profile and scans resumed history for non-C64 calls.
 
@@ -84,7 +84,7 @@ uncertain native command. See
 The extension keeps the original safety policies: bounded tool batches,
 no duplicate call IDs (including resumed history), an image-capable model,
 operator time/turn limits, and an immediate stop after an uncertain native
-mutation. C64/bookshelf/bundled-skill tools are the only model tools. `!`
+mutation. C64/bookshelf/profile-skill tools are the only model tools. `!`
 remains an operator-facing stock Pi feature, not a model capability.
 
 See [verification](results.md) for automated coverage and manually checked

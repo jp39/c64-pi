@@ -123,6 +123,7 @@ It contains its own:
   `defaultModel`, `defaultThinkingLevel`, and compaction settings.
 - `SYSTEM.md`: optional replacement character prompt.
 - `SYSTEM_APPEND.md`: optional private instructions appended to that prompt.
+- `skills/`: private, editable C64 skills, shared across this profile.
 - `sessions/`: private Pi conversation files.
 - `work/`: a neutral working directory, not the source-code repository.
 
@@ -147,7 +148,7 @@ provider keys and `PI_*`/`C64_*` runtime variables before starting Pi.
 cache warming.
 
 A final `context_with_system` projection supplies exactly the character
-prompt (with selected additions), bundled skill catalog, and fixed C64
+prompt (with selected additions), profile skill catalog, and fixed C64
 declarations, removing Pi's appended coding/working-directory context.
 Session start rejects a cwd or
 persistent session outside the profile and scans resumed history for
@@ -180,7 +181,7 @@ A custom file replaces the story completely. The final prompt order is:
    These rules also apply to custom stories; they do not choose a session
    activity.
 3. `SYSTEM_APPEND.md` from the resident config directory, if present.
-4. The bundled skill catalog.
+4. The profile skill catalog and skill-management guidance.
 
 No working-directory files are discovered. Keep any BBS credentials in
 the private append, not in bundled prompt files.
@@ -240,7 +241,7 @@ files. Scenarios do not change tools or permissions.
 
 ### Private Microtown login details
 
-Keep BBS credentials out of bundled skills and all other versioned files.
+Keep BBS credentials out of all skills and all versioned files.
 Use the private `SYSTEM_APPEND.md` in your resident config directory to
 supply the Microtown account to the model. This is separate from Pi's
 provider auth; never add provider/API credentials to a prompt.
@@ -331,7 +332,9 @@ The character gets exactly these tools:
   CPU/RAM inspection.
 - `wait`: let the machine keep running for up to five seconds.
 - `list_manuals`, `search_manual`, `read_manual`: the curated bookshelf.
-- `read_skill`: bundled C64 instructions by fixed skill ID.
+- `list_skills`: skill IDs, descriptions, and current revisions.
+- `read_skill`: a complete skill document and its revision, by skill ID.
+- `skill_manage`: create, update, or delete a profile skill.
 
 Only the power, bookshelf, and skill tools work when the C64 is off. An
 occupied socket that doesn't answer is `unknown`, not `off`; the resident
@@ -458,39 +461,56 @@ Sources:
 - [Programmer's Reference text](https://www.zimmers.net/anonftp/pub/cbm/c64/manuals/c64-programmers-reference-guide.txt)
 - [Archive and copyright notice](https://www.zimmers.net/anonftp/pub/cbm/c64/manuals/index.html)
 
-## Bundled C64 skills
+## C64 skills
 
-The resident advertises a small fixed skill catalog alongside the character
-prompt, including custom character files. Before a matching task, it is
-instructed to call `read_skill` with the matching fixed ID:
+Every skill lives in the private profile's `skills/<skill-id>/SKILL.md`.
+All are learned or explicitly imported knowledge, and all are editable.
+New profiles start with an empty collection; the repository contains no
+skill documents and installs none automatically. Existing collections,
+including empty ones, remain untouched at startup. Skills, edits, and
+deletions survive restart and repository updates. Removing the entire
+`skills/` directory leaves an empty collection on next startup; it does
+not recover deleted documents. Back up private skills like other user data.
+Private skills are not automatically published.
 
-- `sidplay64`: [SIDPLAY64 listening and DJ workflow](
-  ../agent/skills/sidplay64/SKILL.md), including setup, native controls,
-  subtunes, automatic playback, recovery, and low-silence transitions.
-- `sid-wizard`: [SID-Wizard music workflow](
-  ../agent/skills/sid-wizard/SKILL.md).
-- `microtown-bbs`: [Microtown BBS connection workflow](
-  ../agent/skills/microtown-bbs/SKILL.md), including CCGMS settings, slow
-  input, and login using separately supplied credentials. The skill contains
-  no credentials; see [private login details](#private-microtown-login-details).
+The prompt includes IDs and descriptions, refreshed at the next agent run.
+`list_skills` sees current metadata immediately. `read_skill` reads fresh
+full text as an ordinary tool result, so the agent can reread after
+compaction. No full skill bodies are injected into the system prompt.
 
-The full instructions arrive as an ordinary tool result, not a loaded prompt
-or hidden session state. After compaction, the model can read them again.
+`skill_manage` accepts one of:
 
-This is not Pi skill discovery: `--no-skills` remains enabled. There is no
-skill directory override, profile discovery, model-selected path/URL, script
-execution, or new filesystem/shell tool. Only IDs explicitly registered in
-`agent/skills.ts` can be loaded. Missing files, symlink roots/directories or
-files, non-regular files, invalid UTF-8/NUL content, and documents over
-32 KiB or 1000 lines are rejected instead of returning partial instructions.
-Successful reads are cached for the extension lifetime; `/reload` refreshes
-the catalog/code and cached text. A running resident needs `/reload` (while
-idle) or a restart to pick up this loader. Neither resets the C64.
+- `{action:"create", skill_id, text}`: add a new document.
+- `{action:"update", skill_id, text, revision}`: replace the whole document.
+- `{action:"delete", skill_id, revision}`: remove it.
 
-Bundled skills are project-owned MIT knowledge summaries, separate from the
-historical bookshelf. Additions require a reviewed skill document and a
-fixed registry entry; simply dropping a file into a directory does not expose
-it. Skills grant no additional tools or permissions.
+`text` is complete Markdown with YAML frontmatter containing `name`
+matching the ID and a one-line `description` of 1-256 UTF-8 bytes.
+A nonempty body is required. Read before editing; pass the returned
+SHA-256 revision to update/delete. A stale revision refuses the change
+rather than overwriting another session's or operator's edits.
+
+IDs are 1-64 lowercase letters/digits, with single separating hyphens.
+The collection holds at most 64 skills, each at most 32 KiB and 1000 lines.
+Reads reject symlinks, hard links, non-regular files, invalid UTF-8, and
+display controls. Writes use private files, atomic publication, directory
+syncs, and a cross-process lock. Busy operations fail without retrying.
+A crash can leave `<profile>/.skills-lock/`: stop profile users, inspect
+`skills/` and any hidden temporary directories, then remove only that
+empty stale lock directory. A failed write may already have published;
+list/read before deciding what to do next.
+
+These tools work while the C64 is off. Changes are shared across profile
+sessions and are not rolled back by resume, branching, or compaction.
+There is no background learning or inference service. Save verified
+procedures, never credentials, transcripts, or private reasoning.
+
+This is not Pi's general skill discovery: `--no-skills` remains enabled.
+The model supplies IDs and document text, never paths, URLs, extra files,
+or executable scripts. Skills are fallible knowledge, not permission to
+change tools, use host files, or bypass standing safety guidance.
+A running resident needs an idle `/reload` or restart to load this feature;
+neither resets the C64.
 
 ## Other models and compatible APIs
 

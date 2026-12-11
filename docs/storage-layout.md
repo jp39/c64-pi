@@ -12,7 +12,11 @@ the resident no longer reads or provisions them.
 Private Pi configuration, auth, sessions, `resident.json`, and work remain
 under `$XDG_CONFIG_HOME/c64-resident/pi/`, with the normal HOME fallback.
 An explicit `--agent-dir` selects an isolated profile. No coding profile is
-imported. See [resident configuration](agent-harness.md).
+imported. Profile-owned skills live in `skills/<id>/SKILL.md`, not in the
+repository or host state. They are shared across profile sessions, editable
+through bounded tools, and preserved across repository updates. New
+collections start empty; skills are learned or explicitly imported. See
+[resident configuration](agent-harness.md).
 
 Host mutable state remains `$XDG_STATE_HOME/c64-resident/`, falling back to
 `~/.local/state/c64-resident/`. Saved disks, host logs, socket locations,
