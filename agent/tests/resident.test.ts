@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { apiFixture, type Call } from "./fixture.ts";
 import { maxToolCalls } from "../tools.ts";
+import { Controller } from "../controller.ts";
 import { skillCatalog } from "../skills.ts";
 import { loadPrompt, operatingPrompt } from "../profile.ts";
 
@@ -224,29 +225,9 @@ test("profile append reaches inference without paths or terminal disclosure",
       toolNames);
     assert.ok(!JSON.stringify(body).includes(directory));
     assert.ok(!output.includes(append.trim()));
+    assert.ok(systems[0].content.includes("A modem is connected"));
+    assert.ok(!output.includes("A modem is connected"));
   });
-
-test("system prompt includes modem use without disclosure", async (t) => {
-  const append = "Private fixture notes.\n";
-  const api = await apiFixture(() => []);
-  t.after(api.close);
-
-  const { code, output, prompt } = await resident(t, api.url,
-    undefined, [], append);
-
-  assert.equal(code, 0, output);
-  assert.deepEqual(api.failures, []);
-  assert.equal(api.requests.length, 1);
-  const body = api.requests[0];
-  const systems = body.messages.filter((m: any) => m.role === "system");
-  assert.equal(systems.length, 1);
-  assert.equal(systems[0].content,
-    `${prompt}\n\n${append}\n\n${skillCatalog}`);
-  assert.ok(systems[0].content.includes("A modem is connected"));
-  assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
-    toolNames);
-  assert.ok(!output.includes("A modem is connected"));
-});
 
 test("invalid profile append stops before inference", async (t) => {
   const api = await apiFixture(() => []);
@@ -426,6 +407,50 @@ test("stock Pi accepts the batch limit and recovers after a full rejection",
       [...Array<string>(maxToolCalls).fill("a"), "c"]);
     assert.ok(!output.includes("Operation aborted"), output);
   });
+
+for (const limit of ["turn", "time"]) {
+  test(`${limit} budget stops further actions and releases held input`,
+    async (t) => {
+      const requests: Record<string, any>[] = [];
+      const api = await apiFixture((_body, turn) => {
+        if (turn > 1) return [press("b")];
+        const actions: Call[] = [
+          { name: "keys", args: { down: ["a"], duration_ms: 60000 } },
+          { name: "joystick", args: { port: 1, buttons: ["fire"],
+            duration_ms: 60000 } },
+        ];
+        if (limit === "time") actions.push(
+          { name: "wait", args: { milliseconds: 5000 } }, press("b"));
+        return actions;
+      });
+      t.after(api.close);
+
+      const { output, directory } = await resident(t, api.url,
+        (path) => hostFixture(t, path, requests),
+        limit === "turn" ? ["--max-turns", "1"] : ["--seconds", "1"]);
+
+      assert.deepEqual(api.failures, []);
+      assert.equal(api.requests.length, 1);
+      assert.deepEqual(keyPresses(requests).map((request) => request.down),
+        [["a"]]);
+      const held = requests.findIndex((request) =>
+        request.op === "joystick" && request.buttons?.includes("fire"));
+      const release = requests.findIndex((request) =>
+        request.op === "keys" && request.release_all);
+      assert.ok(held >= 0);
+      assert.ok(release > held);
+      assert.deepEqual(requests.slice(release, release + 3).map((request) =>
+        [request.op, request.port, request.buttons]), [
+        ["keys", undefined, undefined],
+        ["joystick", 1, []], ["joystick", 2, []],
+      ]);
+      assert.ok(!/Host failure|Host connection failed|uncertain/i.test(output),
+        output);
+      assert.ok(!requests.some((request) => request.op === "power_off"));
+      const controller = new Controller(join(directory, "host.sock"));
+      assert.deepEqual(await controller.status(), { typing: false });
+    });
+}
 
 const invalidBatches = {
   "non-C64 call in an oversized batch": {
