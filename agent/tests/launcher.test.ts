@@ -199,20 +199,29 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
   });
 }
 
-test("operator display switches reach host options and resume only",
+test("launcher preserves display options and mandatory Pi restrictions",
   async (t) => {
     const root = await directory(t);
     const hook = join(root, "spawn.mjs");
     const result = join(root, "spawn.json");
+    const parser = new URL("../../node_modules/@earendil-works/" +
+      "pi-coding-agent/dist/cli/args.js", import.meta.url).href;
     // Intercept only Pi's spawn. --help skips all native host interaction.
     await writeFile(hook, `
 import cp from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { writeFileSync } from 'node:fs';
 import { EventEmitter } from 'node:events';
+import { parseArgs } from ${JSON.stringify(parser)};
+import { applyAgentDirArg } from
+  ${JSON.stringify(new URL("./agent-dir-arg.js", parser).href)};
 cp.spawn = (_file, args, options) => {
+  const cli = args.findIndex(arg => arg.endsWith('/dist/cli.js'));
+  const selected = applyAgentDirArg(args.slice(cli + 1));
+  const parsed = { ...parseArgs(selected.args), agentDir: selected.agentDir };
   writeFileSync(${JSON.stringify(result)}, JSON.stringify({
-    args, host: JSON.parse(options.env.C64_HOST_OPTIONS),
+    args, parsed,
+    host: JSON.parse(options.env.C64_HOST_OPTIONS),
     resume: options.env.C64_RESUME_COMMAND,
   }));
   const child = new EventEmitter();
@@ -230,19 +239,30 @@ syncBuiltinESMExports();
 
     for (const name of ["borderless", "commentary"]) {
       for (const enabled of [false, true]) {
-        await promisify(execFile)(process.execPath, [
-          "--import", "tsx", "--import", hook, "agent/launch.ts",
-          "--agent-dir", join(root, "profile"),
-          "--host-state-dir", join(root, "state"),
-          "--system-dir", root, "--help",
-          ...(enabled ? [`--${name}`] : []),
-        ]);
-        const launched = JSON.parse(await readFile(result, "utf8"));
+        // Separators and missing values previously consumed fixed flags.
+        for (const extra of [[], ["--", "hello"], ["--model"]]) {
+          await promisify(execFile)(process.execPath, [
+            "--import", "tsx", "--import", hook, "agent/launch.ts",
+            "--agent-dir", join(root, "profile"),
+            "--host-state-dir", join(root, "state"),
+            "--system-dir", root, "--help",
+            ...(enabled ? [`--${name}`] : []), ...extra,
+          ]);
+          const launched = JSON.parse(await readFile(result, "utf8"));
 
-        assert.equal(launched.host[name], enabled);
-        assert.equal(launched.host.binary, "/not-installed/c64-host");
-        assert.equal(launched.resume.includes(` --${name}`), enabled);
-        assert.equal(launched.args.includes(`--${name}`), false);
+          assert.equal(launched.host[name], enabled);
+          assert.equal(launched.host.binary, "/not-installed/c64-host");
+          assert.equal(launched.resume.includes(` --${name}`), enabled);
+          assert.equal(launched.args.includes(`--${name}`), false);
+          assert.equal(launched.parsed.agentDir, profile);
+          assert.equal(launched.parsed.sessionDir, join(profile, "sessions"));
+          assert.equal(launched.parsed.noBuiltinTools, true);
+          assert.equal(launched.parsed.noExtensions, true);
+          assert.ok(launched.parsed.extensions[0].endsWith(
+            "/agent/c64-extension.ts"));
+          assert.ok(launched.parsed.tools.includes("power_status"));
+          assert.ok(!launched.parsed.messages.includes("--no-builtin-tools"));
+        }
       }
     }
   });

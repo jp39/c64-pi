@@ -232,8 +232,9 @@ async function launch(argv: string[]) {
   const executable = join(root,
     "node_modules/@earendil-works/pi-coding-agent/dist/cli.js");
   const exitHint = join(root, "agent/pi-exit-hint.mjs");
+  // A separator or incomplete forwarded flag must not hide restrictions.
   const child = spawn(process.execPath,
-    ["--import", exitHint, executable, ...args, ...restrictions], {
+    ["--import", exitHint, executable, ...restrictions, ...args], {
     cwd: join(directory, "work"), env, stdio: "inherit",
   });
   const interrupt = () => child.kill("SIGINT");
