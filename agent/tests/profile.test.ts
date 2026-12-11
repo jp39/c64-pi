@@ -1,13 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, rm, symlink, readdir }
+  from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Controller, type Metadata } from "../controller.ts";
 import { Bookshelf } from "../manuals.ts";
 import { createTools } from "../tools.ts";
-import { defaultPrompt, operatingPrompt, loadCharacterPrompt, loadPrompt }
-  from "../profile.ts";
+import { defaultPrompt, operatingPrompt, loadCharacterPrompt, loadPrompt,
+  prepareDirectory } from "../profile.ts";
 import { png } from "./fixture.ts";
 
 const operating = await loadPrompt(operatingPrompt);
@@ -31,6 +32,35 @@ async function temporary(t: any) {
   t.after(() => rm(dir, { recursive: true, force: true }));
   return dir;
 }
+
+test("profile aliases cannot reuse the coding profile", async (t) => {
+  const home = await temporary(t);
+  const originalHome = process.env.HOME;
+  process.env.HOME = home;
+  t.after(() => {
+    if (originalHome === undefined) delete process.env.HOME;
+    else process.env.HOME = originalHome;
+  });
+  const coding = join(home, ".pi/agent");
+  await mkdir(coding, { recursive: true, mode: 0o700 });
+  await symlink(join(home, ".pi"), join(home, "alias"));
+
+  for (const path of [coding, join(home, "alias/agent")]) {
+    await assert.rejects(prepareDirectory(path), /separate resident/);
+  }
+  assert.deepEqual(await readdir(coding), []);
+
+  const resident = join(home, ".pi/resident");
+  assert.equal(await prepareDirectory(join(home, "alias/resident")),
+    resident);
+  assert.deepEqual((await readdir(resident)).sort(), ["sessions", "work"]);
+
+  // The protected coding profile may itself be redirected by the operator.
+  await rm(coding, { recursive: true });
+  await symlink(resident, coding);
+
+  await assert.rejects(prepareDirectory(resident), /separate resident/);
+});
 
 test("garage persona and replacement from a UTF-8 file", async (t) => {
   const text = await loadPrompt(defaultPrompt);

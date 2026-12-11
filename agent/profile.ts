@@ -1,5 +1,5 @@
 // Operator profile helpers. Stock Pi owns conversation/session lifecycles.
-import { mkdir, lstat, open } from "node:fs/promises";
+import { mkdir, lstat, open, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,14 +16,24 @@ export const operatingPrompt = fileURLToPath(
 );
 
 export async function prepareDirectory(directory: string) {
-  const path = resolve(directory);
-  if (path === join(homedir(), ".pi/agent")) {
+  let path = resolve(directory);
+  const coding = join(homedir(), ".pi/agent");
+  if (path === coding) {
     throw new Error("Choose a separate resident config directory");
   }
   await mkdir(path, { recursive: true, mode: 0o700 });
   const info = await lstat(path);
   if (!info.isDirectory() || (info.mode & 0o077)) {
     throw new Error("Resident config needs owner-only permissions");
+  }
+  // Parent links must not disguise the coding profile as a resident.
+  path = await realpath(path);
+  const codingPath = await realpath(coding).catch((error) => {
+    if (error.code !== "ENOENT") throw error;
+    return coding;
+  });
+  if (path === codingPath) {
+    throw new Error("Choose a separate resident config directory");
   }
   for (const child of ["work", "sessions"]) {
     await mkdir(join(path, child), { recursive: true, mode: 0o700 });
