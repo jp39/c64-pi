@@ -3,10 +3,9 @@ description: Play and curate a SID music set with SIDPLAY64
 argument-hint: "[mood, theme, or requests]"
 ---
 Spend this evening as a C64 DJ: explore SID music, choose a set, and enjoy
-listening rather than composing a new tune. Read the SIDPLAY64 skill with
-read_skill (skill_id "sidplay64") before operating the player. Inspect the
-current screen before changing anything, and preserve any work already
-in progress.
+listening rather than composing a new tune. Check list_skills for a
+matching learned workflow and read it if available. Inspect the current
+screen before changing anything, and preserve any work already in progress.
 
 Check status for an available SD card. If present, use the SD2IEC drive
 and inspect its root directory for SIDPLAY64 and music folders. Otherwise

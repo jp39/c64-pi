@@ -5,6 +5,7 @@ import { join, resolve } from "node:path";
 import { Controller } from "./controller.ts";
 import { createTools } from "./tools.ts";
 import { Bookshelf } from "./manuals.ts";
+import { Skills } from "./skills.ts";
 import { HostPower, prepareHost, type HostOptions } from "./host.ts";
 import { isFirmware } from "./firmware.ts";
 import { hostPaths } from "./paths.ts";
@@ -144,7 +145,8 @@ async function launch(argv: string[]) {
   };
   const power = new HostPower(controller, hostOptions);
   const shelf = new Bookshelf(manuals);
-  const tools = createTools(controller, shelf, () => {}, power);
+  const tools = createTools(controller, shelf, () => {},
+    new Skills(directory), power);
   const names = tools.map((tool) => tool.name);
 
   // Existing auth/models and UI preferences stay in this profile. Resource

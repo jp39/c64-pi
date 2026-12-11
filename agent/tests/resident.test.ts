@@ -11,16 +11,17 @@ import { join, resolve } from "node:path";
 import { apiFixture, type Call } from "./fixture.ts";
 import { maxToolCalls } from "../tools.ts";
 import { Controller } from "../controller.ts";
-import { skillCatalog } from "../skills.ts";
+import { Skills, skillCatalog } from "../skills.ts";
 import { loadPrompt, operatingPrompt } from "../profile.ts";
 
 const operating = await loadPrompt(operatingPrompt);
 
 const root = resolve(import.meta.dirname, "../..");
+const initialCatalog = skillCatalog([]);
 const toolNames = ["power_on", "power_off", "power_status", "observe",
   "type", "keys", "joystick", "list_disks", "label_disk", "set_sid_mode",
   "select_drive", "insert_disk", "eject_disk",
-  "reset", "status", "wait", "read_skill",
+  "reset", "status", "wait", "list_skills", "read_skill", "skill_manage",
   "list_manuals", "search_manual", "read_manual"];
 
 async function resident(t: TestContext, url: string,
@@ -105,8 +106,8 @@ test("stock Pi sends the character, skill catalog, and fixed tools",
     for (const body of api.requests) {
       const systems = body.messages.filter((m: any) => m.role === "system");
       assert.equal(systems.length, 1);
-      assert.equal(systems[0].content, `${prompt}\n\n${skillCatalog}`);
-      assert.ok(!systems[0].content.includes("# SID-Wizard music creation"));
+      assert.equal(systems[0].content, `${prompt}\n\n${initialCatalog}`);
+      assert.ok(!systems[0].content.includes("# Private procedure"));
       const users = body.messages.filter((m: any) => m.role === "user");
       assert.equal(users.length, 1);
       assert.deepEqual(users[0].content,
@@ -166,7 +167,7 @@ for (const name of ["explore", "puzzle", "compose", "program-game",
       const body = api.requests[0];
       const systems = body.messages.filter((m: any) => m.role === "system");
       assert.equal(systems.length, 1);
-      assert.equal(systems[0].content, `${prompt}\n\n${skillCatalog}`);
+      assert.equal(systems[0].content, `${prompt}\n\n${initialCatalog}`);
       const users = body.messages.filter((m: any) => m.role === "user");
       assert.equal(users.length, 1);
       assert.equal(users[0].content.length, 1);
@@ -220,7 +221,7 @@ test("profile append reaches inference without paths or terminal disclosure",
     const systems = body.messages.filter((m: any) => m.role === "system");
     assert.equal(systems.length, 1);
     assert.equal(systems[0].content,
-      `${prompt}\n\n${append}\n\n${skillCatalog}`);
+      `${prompt}\n\n${append}\n\n${initialCatalog}`);
     assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
       toolNames);
     assert.ok(!JSON.stringify(body).includes(directory));
@@ -240,21 +241,35 @@ test("invalid profile append stops before inference", async (t) => {
   assert.match(output, /Prompt must not be empty/);
 });
 
-test("resident loads bundled skills on demand through ordinary tool results",
+async function skillFixture(t: TestContext, socket: string) {
+  const profile = join(socket, "..", "profile");
+  await mkdir(profile, { mode: 0o700 });
+  const skills = new Skills(profile);
+  await skills.initialize();
+  for (const id of ["test-workflow", "other-workflow"]) {
+    await skills.manage({ action: "create", skill_id: id,
+      text: `---\nname: ${id}\ndescription: A learned procedure.\n---\n\n` +
+        `# Private procedure: ${id}\n` });
+  }
+  await hostFixture(t, socket, []);
+}
+
+test("resident loads private skills on demand through ordinary tool results",
   async (t) => {
     const api = await apiFixture((_body, turn) => turn === 1 ?
-      [{ name: "read_skill", args: { skill_id: "sid-wizard" } }] : []);
+      [{ name: "read_skill", args: { skill_id: "test-workflow" } }] : []);
     t.after(api.close);
 
-    const { code, output, directory } = await resident(t, api.url);
+    const { code, output, directory } = await resident(t, api.url,
+      (socket) => skillFixture(t, socket));
 
     assert.equal(code, 0, output);
     assert.deepEqual(api.failures, []);
     assert.equal(api.requests.length, 2);
     const result = api.requests[1].messages.find((m: any) => m.role === "tool");
     const skill = JSON.parse(result.content);
-    assert.equal(skill.skill_id, "sid-wizard");
-    assert.match(skill.text, /# SID-Wizard music creation/);
+    assert.equal(skill.skill_id, "test-workflow");
+    assert.match(skill.text, /# Private procedure: test-workflow/);
     for (const body of api.requests) {
       const serialized = JSON.stringify(body);
       for (const privateText of [root, directory, "fixture-secret",
@@ -264,6 +279,66 @@ test("resident loads bundled skills on demand through ordinary tool results",
       assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
         toolNames);
     }
+  });
+
+test("resident edits learned skills, creates skills, and keeps changes",
+  async (t) => {
+    const updated = "---\nname: test-workflow\ndescription: Refined test " +
+      "workflow.\n---\n\n# Verified tracker procedure\n";
+    const created = "---\nname: basic-workflow\ndescription: A BASIC " +
+      "workflow.\n---\n\n# Verified BASIC procedure\n";
+    const api = await apiFixture((body, turn) => {
+      const previous = () => JSON.parse(body.messages.filter(
+        (message: any) => message.role === "tool").at(-1).content);
+      if (turn === 1) return [{ name: "list_skills", args: {} }];
+      if (turn === 2) return [{ name: "read_skill",
+        args: { skill_id: "test-workflow" } }];
+      if (turn === 3) return [{ name: "skill_manage", args: {
+        action: "update", skill_id: "test-workflow", text: updated,
+        revision: previous().revision,
+      } }];
+      if (turn === 4) return [{ name: "read_skill",
+        args: { skill_id: "test-workflow" } }];
+      if (turn === 5) {
+        assert.equal(previous().text, updated);
+        return [{ name: "skill_manage", args: { action: "create",
+          skill_id: "basic-workflow", text: created } }];
+      }
+      if (turn === 6) return [{ name: "read_skill",
+        args: { skill_id: "other-workflow" } }];
+      if (turn === 7) return [{ name: "skill_manage", args: {
+        action: "delete", skill_id: "other-workflow",
+        revision: previous().revision,
+      } }];
+      return [];
+    });
+    t.after(api.close);
+
+    const first = await resident(t, api.url,
+      (socket) => skillFixture(t, socket));
+
+    assert.equal(first.code, 0, first.output);
+    assert.deepEqual(api.failures, []);
+    assert.equal(api.requests.length, 8);
+    const profile = join(first.directory, "profile");
+    const skills = new Skills(profile);
+    assert.equal((await skills.read("test-workflow")).text, updated);
+    assert.equal((await skills.read("basic-workflow")).text, created);
+    await assert.rejects(skills.read("other-workflow"));
+
+    const reopened = await apiFixture(() => []);
+    t.after(reopened.close);
+    const second = await resident(t, reopened.url, undefined,
+      ["--agent-dir", profile]);
+
+    assert.equal(second.code, 0, second.output);
+    assert.deepEqual(reopened.failures, []);
+    const system = reopened.requests[0].messages[0].content;
+    assert.match(system, /Refined test workflow/);
+    assert.match(system, /basic-workflow/);
+    assert.ok(!system.includes('"skill_id":"other-workflow"'));
+    assert.ok(!system.includes("Verified BASIC procedure"));
+    assert.ok(!JSON.stringify(reopened.requests).includes(profile));
   });
 
 for (const commentary of [false, true]) {

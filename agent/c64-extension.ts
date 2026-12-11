@@ -10,7 +10,7 @@ import { createTools, maxToolCalls } from "./tools.ts";
 import { registerC64Command } from "./debug-commands.ts";
 import { HostPower, HostPowerUncertain } from "./host.ts";
 import { loadCharacterPrompt } from "./profile.ts";
-import { skillCatalog } from "./skills.ts";
+import { Skills, skillCatalog } from "./skills.ts";
 import { diagnostic, terminalText } from "./diagnostics.ts";
 import { Commentary } from "./commentary.ts";
 
@@ -35,6 +35,7 @@ export default function c64Extension(pi: ExtensionAPI) {
   const power = new HostPower(controller, hostOptions);
   const verbose = process.env.C64_VERBOSE === "1";
   let commentary: Commentary | undefined;
+  let character = "";
   let prompt = "";
   let failure: Error | undefined;
   let current: ExtensionContext | undefined;
@@ -51,7 +52,8 @@ export default function c64Extension(pi: ExtensionAPI) {
       `Command ${error.commandId} uncertain. Inspect before repeating.` :
       diagnostic(error), "error");
   };
-  const tools = createTools(controller, shelf, stop, power);
+  const skills = new Skills(directory);
+  const tools = createTools(controller, shelf, stop, skills, power);
   const names = tools.map((tool) => tool.name);
   registerC64Command(pi, controller, () => power.requireOn());
 
@@ -107,9 +109,10 @@ export default function c64Extension(pi: ExtensionAPI) {
           throw new Error("Session must be a regular file, not a symlink");
         }
       }
-      const character = await loadCharacterPrompt(
+      character = await loadCharacterPrompt(
         process.env.C64_SYSTEM_PROMPT ?? "", directory);
-      prompt = `${character}\n\n${skillCatalog}`;
+      await skills.initialize();
+      prompt = `${character}\n\n${skillCatalog(await skills.list())}`;
       commentary?.close();
       commentary = process.env.C64_COMMENTARY === "1" ?
         new Commentary((caption, signal) =>
@@ -138,9 +141,15 @@ export default function c64Extension(pi: ExtensionAPI) {
     } catch (error) { stop(error as Error); }
   });
 
-  pi.on("before_agent_start", (_event, ctx) => {
+  pi.on("before_agent_start", async (_event, ctx) => {
     current = ctx;
     if (failure) { ctx.abort(); return { systemPrompt: prompt }; }
+    try {
+      prompt = `${character}\n\n${skillCatalog(await skills.list())}`;
+    } catch (error) {
+      stop(error as Error);
+      return { systemPrompt: prompt };
+    }
     pi.setActiveTools(names);
     turns = 0;
     clearTimeout(timer);

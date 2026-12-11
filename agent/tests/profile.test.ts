@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { Controller, type Metadata } from "../controller.ts";
 import { Bookshelf } from "../manuals.ts";
 import { createTools } from "../tools.ts";
+import { Skills } from "../skills.ts";
 import { defaultPrompt, operatingPrompt, loadCharacterPrompt, loadPrompt,
   prepareDirectory } from "../profile.ts";
 import { png } from "./fixture.ts";
@@ -240,7 +241,8 @@ test("observation requires an explicit text boolean", async (t) => {
     image: Buffer.alloc(0), audio: Buffer.alloc(0) };
   });
   const tools = createTools(controller, new Bookshelf(await temporary(t)),
-    () => assert.fail("Not a transport failure"));
+    () => assert.fail("Not a transport failure"),
+    new Skills(await temporary(t)));
   const observe = tools.find((tool) => tool.name === "observe")!;
   const call = (args: unknown) => observe.execute("id", args as never,
     undefined, undefined, {} as any);
@@ -271,7 +273,8 @@ test("tools reject additional properties and out-of-range controls",
   async (t) => {
     const controller = new FakeController();
     const tools = createTools(controller, new Bookshelf(await temporary(t)),
-      () => assert.fail("Not a transport failure"));
+      () => assert.fail("Not a transport failure"),
+      new Skills(await temporary(t)));
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     for (const name of ["bash", "read", "write", "codemode", "fetch_manual"]) {
       assert.equal(byName.has(name), false);
@@ -286,7 +289,7 @@ test("tools reject additional properties and out-of-range controls",
       ["read_manual", { manual_id: "../../private" }],
       ["read_skill", { skill_id: "../../private" }],
       ["read_skill", { skill_id: "https://example.com" }],
-      ["read_skill", { skill_id: "sid-wizard", path: "/etc/passwd" }],
+      ["read_skill", { skill_id: "test-workflow", path: "/etc/passwd" }],
       ["label_disk", { disk_id: "a".repeat(64), label: "A".repeat(65) }],
       ["label_disk", { disk_id: "a".repeat(64), label: "bad\nlabel" }],
       ["label_disk", { disk_id: "../../private", label: "Notes" }],
@@ -314,7 +317,8 @@ test("SID switch sends explicit modes and reports applied hardware",
       return { command: { status: "applied" } };
     };
     const tools = createTools(controller, new Bookshelf(await temporary(t)),
-      () => assert.fail("Not a transport failure"));
+      () => assert.fail("Not a transport failure"),
+      new Skills(await temporary(t)));
     const tool = tools.find((entry) => entry.name === "set_sid_mode")!;
 
     for (const mode of ["dual", "mirror", "mirror"]) {

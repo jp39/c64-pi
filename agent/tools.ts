@@ -5,7 +5,7 @@ import type { ToolDefinition } from "@earendil-works/pi-coding-agent";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Controller, RemoteError } from "./controller.ts";
 import { Bookshelf, sources } from "./manuals.ts";
-import { BundledSkills, bundledSkills } from "./skills.ts";
+import { Skills, skillIdPattern, skillLimit } from "./skills.ts";
 import { HostPowerUncertain, type HostPower } from "./host.ts";
 
 // One limit drives both admission and the model-visible instructions.
@@ -75,7 +75,8 @@ const names = T.Optional(T.Array(T.String({ minLength: 1, maxLength: 9 }), {
 }));
 
 export function createTools(controller: Controller, shelf: Bookshelf,
-  fatal: (error: Error) => void, power?: HostPower): ToolDefinition[] {
+  fatal: (error: Error) => void, skills: Skills,
+  power?: HostPower): ToolDefinition[] {
   const tools: ToolDefinition[] = [];
   const add = (name: string, description: string, parameters: TSchema,
     fn: (args: any, signal?: AbortSignal,
@@ -317,13 +318,35 @@ export function createTools(controller: Controller, shelf: Bookshelf,
       return result({ waited_ms: milliseconds });
     }, true);
 
-  const skills = new BundledSkills();
-  add("read_skill", "Read bundled C64 instructions by fixed ID. " +
-    "No paths or scripts. Returns the full text, at most 32 KiB and " +
-    "1000 lines; unavailable or oversized skills report an error.",
-    object({ skill_id: T.Union(Object.keys(bundledSkills).map((id) =>
-      T.Literal(id))) }),
+  const skillId = T.String({ minLength: 1, maxLength: 64,
+    pattern: skillIdPattern });
+  const skillText = T.String({ minLength: 1, maxLength: skillLimit,
+    description: "Complete SKILL.md: YAML frontmatter with name matching " +
+      "skill_id and a one-line description (1-256 UTF-8 bytes), then a " +
+      "nonempty Markdown body. At most 32 KiB and 1000 lines." });
+  const revision = T.String({ pattern: "^[0-9a-f]{64}$" });
+  add("list_skills", "List C64 skill IDs, descriptions, and " +
+    "revisions (at most 64). All skills are editable. " +
+    "Works while powered off; no paths or scripts.", object(),
+    async () => result(await skills.list()));
+  add("read_skill", "Read a C64 skill by ID, including its current " +
+    "revision. Read before editing. Returns full text, at most 32 KiB and " +
+    "1000 lines; no paths or scripts. Works while powered off.",
+    object({ skill_id: skillId }),
     async ({ skill_id }) => result(await skills.read(skill_id)));
+  add("skill_manage", "Create, update, or delete a C64 skill. " +
+    "Changes persist across sessions. Update replaces the whole document; " +
+    "update/delete require the revision from read_skill. A stale revision " +
+    "refuses the change; read again, never overwrite blindly. Save verified " +
+    "procedures, not credentials, transcripts, or private reasoning. " +
+    "No extra files, scripts, or permissions. Works while powered off.",
+    T.Union([
+      object({ action: T.Literal("create"), skill_id: skillId,
+        text: skillText }),
+      object({ action: T.Literal("update"), skill_id: skillId,
+        text: skillText, revision }),
+      object({ action: T.Literal("delete"), skill_id: skillId, revision }),
+    ]), async (args) => result(await skills.manage(args)));
 
   const manual = T.Union(Object.keys(sources).map((id) => T.Literal(id)));
   const start = T.Optional(integer(1, 100000));
