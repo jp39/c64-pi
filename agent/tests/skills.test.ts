@@ -48,10 +48,11 @@ test("SIDPLAY64 skill loads playback and low-silence guidance", async () => {
   const result = await new BundledSkills().read("sidplay64");
 
   assert.equal(result.skill_id, "sidplay64");
-  assert.match(result.text, /# SIDPLAY64 listening and DJ workflow/);
+  assert.match(result.text, /# SIDPLAY64 operation/);
   assert.match(result.text, /Changing folders does interrupt playback/);
   assert.match(result.text, /already loaded directory/);
-  assert.match(result.text, /54304 decimal/);
+  assert.match(result.text, /matching the second chip's configured base/);
+  assert.match(result.text, /Mirrored chips do\s+not provide independent/);
   assert.ok(Buffer.byteLength(result.text) <= 32 * 1024);
 });
 
