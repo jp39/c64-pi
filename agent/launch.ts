@@ -21,7 +21,7 @@ const values = new Set(["--agent-dir", "--socket", "--disks", "--storage-disks",
   "--manual-dir", "--system-prompt", "--task", "--seconds", "--max-turns",
   "--base-url", "--api", "--token-env", "--text-charset", "--history-ms",
   "--firmware", "--host-state-dir", "--system-dir"]);
-const switches = new Set(["--attach", "--mute", "--modem", "--borderless",
+const switches = new Set(["--attach", "--mute", "--borderless",
   "--commentary",
   "--no-keyboard-sound",
   "--no-joystick-sound", "--no-power-sound", "--no-thinking",
@@ -65,7 +65,7 @@ function resumePrefix(options: Map<string, string>) {
     const value = options.get(flag);
     if (value) args.push(flag, value);
   }
-  for (const flag of ["--attach", "--mute", "--modem", "--borderless",
+  for (const flag of ["--attach", "--mute", "--borderless",
     "--commentary",
     "--no-keyboard-sound",
     "--no-joystick-sound", "--no-power-sound"]) {
@@ -108,7 +108,7 @@ async function launch(argv: string[]) {
   }
   promptPath = resolve(promptPath);
   // Validate selected prompt files before Pi or host startup side effects.
-  await loadCharacterPrompt(promptPath, directory, options.has("--modem"));
+  await loadCharacterPrompt(promptPath, directory);
   const seconds = budget(options.get("--seconds"), 86400);
   const turns = budget(options.get("--max-turns"), 1000);
   const paths = hostPaths();
@@ -131,7 +131,6 @@ async function launch(argv: string[]) {
     historyMs, stateDir, systemDir,
     attach: options.has("--attach"), mute: options.has("--mute"),
     borderless: options.has("--borderless"),
-    modem: options.has("--modem"),
     commentary: options.has("--commentary"),
     keyboardSound: !options.has("--no-keyboard-sound"),
     joystickSound: !options.has("--no-joystick-sound"),

@@ -176,25 +176,19 @@ A custom file replaces the story completely. The final prompt order is:
 1. The selected character story.
 2. Bundled [standing operating guidance](../agent/prompts/operating.md),
    including work preservation, screen verification, disk timing, and
-   occasional public remarks. These rules also apply to custom stories;
-   they do not choose a session activity.
-3. Bundled [modem guidance](../agent/prompts/modem.md), only when the
-   launcher receives `--modem`. This also applies to custom stories; the
-   default garage story contains no modem instructions of its own.
-4. `SYSTEM_APPEND.md` from the resident config directory, if present.
-5. The bundled skill catalog.
+   occasional public remarks, and use of the always-attached modem.
+   These rules also apply to custom stories; they do not choose a session
+   activity.
+3. `SYSTEM_APPEND.md` from the resident config directory, if present.
+4. The bundled skill catalog.
 
-No working-directory files are discovered. The modem guidance is selected
-by the launch flag, not by inspecting disks or an already-running host.
-Attaching to a modem-equipped host without `--modem` does not load it.
-Private append instructions are independent of this flag and still load
-without it; keep any BBS credentials there, not in the bundled modem file.
+No working-directory files are discovered. Keep any BBS credentials in
+the private append, not in bundled prompt files.
 
 Each file must be nonempty UTF-8 and at most 64 KiB. A missing append file
 is fine; an invalid or unreadable selected file stops startup rather than
 silently omitting instructions. Selected files reload at session start and
-`/reload`; changing the modem selection requires relaunching with or without
-`--modem`. Editing prompt files does not grant new capabilities; tool
+`/reload`. Editing prompt files does not grant new capabilities; tool
 restrictions remain enforced in code.
 
 ```bash
@@ -232,11 +226,10 @@ You can also select a scenario at startup:
 
 ```bash
 ./scripts/c64-pi --task '/puzzle'
-./scripts/c64-pi --modem --task '/bbs'
+./scripts/c64-pi --task '/bbs'
 ```
 
-`/bbs` requires `--modem`; the template cannot enable equipment. Without
-modem guidance, it asks for a relaunch instead of attempting a connection.
+`/bbs` uses the always-attached modem.
 A board suggestion is not authorization to dial it, and selecting the
 scenario does not authorize account creation, posting, or uploads.
 

@@ -77,7 +77,7 @@ test("profile append follows the selected story and refreshes on load",
       `Custom story.\n\n\n${operating}`);
   });
 
-test("modem guidance is opt-in for default and custom stories", async (t) => {
+test("default and custom prompts describe the modem", async (t) => {
   const dir = await temporary(t);
   const custom = join(dir, "story.md");
   await writeFile(custom, "Another character.\n");
@@ -85,10 +85,9 @@ test("modem guidance is opt-in for default and custom stories", async (t) => {
 
   for (const story of [defaultPrompt, custom]) {
     const base = `${await loadPrompt(story)}\n\n${operating}`;
-    const without = await loadCharacterPrompt(story, dir);
-    const withModem = await loadCharacterPrompt(story, dir, true);
+    const withModem = await loadCharacterPrompt(story, dir);
 
-    assert.equal(without, `${base}\n\nPrivate fixture notes.\n`);
+    assert.equal(withModem, `${base}\n\nPrivate fixture notes.\n`);
     assert.ok(withModem.startsWith(base));
     assert.ok(withModem.includes("User\nPort driver at 1200 baud"));
     assert.ok(withModem.endsWith("\n\nPrivate fixture notes.\n"));

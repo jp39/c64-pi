@@ -108,8 +108,7 @@ export default function c64Extension(pi: ExtensionAPI) {
         }
       }
       const character = await loadCharacterPrompt(
-        process.env.C64_SYSTEM_PROMPT ?? "", directory,
-        hostOptions.modem === true);
+        process.env.C64_SYSTEM_PROMPT ?? "", directory);
       prompt = `${character}\n\n${skillCatalog}`;
       commentary?.close();
       commentary = process.env.C64_COMMENTARY === "1" ?

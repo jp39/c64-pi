@@ -31,19 +31,11 @@ export async function prepareDirectory(directory: string) {
   return path;
 }
 
-// Compose standing rules, selected equipment, and the private append.
+// Compose the selected story, standing rules, and the private append.
 // No cwd discovery. Only a missing private append may be silently omitted.
-export async function loadCharacterPrompt(path: string, directory: string,
-  modem = false) {
-  let character = `${await loadPrompt(path)}\n\n` +
+export async function loadCharacterPrompt(path: string, directory: string) {
+  const character = `${await loadPrompt(path)}\n\n` +
     await loadPrompt(operatingPrompt);
-  // Match the explicit launch option, not terminal disks or cached state.
-  // Keep optional equipment guidance outside every base character story.
-  if (modem) {
-    const modemPath = fileURLToPath(new URL("./prompts/modem.md",
-      import.meta.url));
-    character += `\n\n${await loadPrompt(modemPath)}`;
-  }
   let append: string;
   try { append = await loadPrompt(join(directory, "SYSTEM_APPEND.md")); }
   catch (error: any) {

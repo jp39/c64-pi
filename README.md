@@ -42,8 +42,9 @@ Mechanical sounds, licensed ROMs, core builds, and their provisioning are
 host-owned. The resident owns `assets/bookshelf/` and `assets/disks/`.
 Read-only FAT cards can be used alongside D64 floppies; see
 [SIDPLAY64 card provisioning](docs/sid-card.md). Use
-`./scripts/c64-pi --modem`, `--borderless`, or `--commentary` to request
-those features when starting a new host, without reconfiguring a live one.
+`./scripts/c64-pi --borderless` or `--commentary` to request those features
+when starting a new host, without reconfiguring a live one. The modem is
+always attached.
 
 ## Download manuals
 

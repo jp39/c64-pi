@@ -121,7 +121,7 @@ const server = createServer(socket => {
       firmware: args[args.indexOf('--firmware') + 1],
       host_pid: process.pid, state: { pid: process.pid, observations,
         borderless: args.includes('--borderless'),
-        modem: args.includes('--modem'),
+        modemFlag: args.includes('--modem'),
         commentary: args.includes('--commentary'),
         silentLayers: ['keyboard', 'joystick', 'power'].every(layer =>
           args.includes('--no-' + layer + '-sound')),
@@ -149,8 +149,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       const options = { ...configuration(root),
         disks: join(root, "disks"), keyboardSound: false,
         joystickSound: false, powerSound: false,
-        borderless: selection.roms, commentary: selection.roms,
-        modem: selection.roms };
+        borderless: selection.roms, commentary: selection.roms };
       const first = await prepareHost(controller, options, selection.requested);
       assert.ok("pid" in first && first.pid);
       t.after(async () => {
@@ -177,7 +176,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       assert.equal(status.silentLayers, true);
       assert.equal(status.borderless, selection.roms);
       assert.equal(status.commentary, selection.roms);
-      assert.equal(status.modem, selection.roms);
+      assert.equal(status.modemFlag, false);
       assert.deepEqual((await controller.observe()).image, png);
       const expected = { started: false, firmware: selection.expected };
       assert.deepEqual(await ensureHost(controller, selection.expected,
@@ -188,7 +187,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       // when the requested profile differs or its local ROMs are missing.
       const other = selection.expected === "stock" ? "jiffydos" : "stock";
       const changed = { ...options, borderless: !options.borderless,
-        commentary: !options.commentary, modem: !options.modem };
+        commentary: !options.commentary };
       assert.deepEqual(await prepareHost(controller, changed, other), expected);
       assert.deepEqual(await prepareHost(controller,
         { ...changed, attach: true }, other), expected);
@@ -196,7 +195,7 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)));
       assert.equal(attached.pid, first.pid);
       assert.equal(attached.borderless, selection.roms);
       assert.equal(attached.commentary, selection.roms);
-      assert.equal(attached.modem, selection.roms);
+      assert.equal(attached.modemFlag, false);
   });
 }
 
@@ -229,7 +228,7 @@ syncBuiltinESMExports();
       host: { binary: "/not-installed/c64-host" },
     }));
 
-    for (const name of ["borderless", "commentary", "modem"]) {
+    for (const name of ["borderless", "commentary"]) {
       for (const enabled of [false, true]) {
         await promisify(execFile)(process.execPath, [
           "--import", "tsx", "--import", hook, "agent/launch.ts",

@@ -179,18 +179,17 @@ for (const name of ["explore", "puzzle", "compose", "program-game",
       assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
         toolNames);
       if (name === "bbs") {
-        assert.match(text, /stop and ask.*relaunch with/s);
-        assert.ok(!systems[0].content.includes("A modem is connected"));
+        assert.ok(systems[0].content.includes("A modem is connected"));
       }
     });
 }
 
-test("BBS scenario defaults expand with modem guidance enabled", async (t) => {
+test("BBS scenario defaults expand with the attached modem", async (t) => {
   const api = await apiFixture(() => []);
   t.after(api.close);
 
   const { code, output } = await resident(t, api.url, undefined,
-    ["--modem", "--task", "/bbs"]);
+    ["--task", "/bbs"]);
 
   assert.equal(code, 0, output);
   assert.deepEqual(api.failures, []);
@@ -227,32 +226,27 @@ test("profile append reaches inference without paths or terminal disclosure",
     assert.ok(!output.includes(append.trim()));
   });
 
-for (const modem of [false, true]) {
-  test(`modem prompt follows the launch flag (modem=${modem})`, async (t) => {
-    const append = "Private fixture notes.\n";
-    const api = await apiFixture(() => []);
-    t.after(api.close);
+test("system prompt includes modem use without disclosure", async (t) => {
+  const append = "Private fixture notes.\n";
+  const api = await apiFixture(() => []);
+  t.after(api.close);
 
-    const { code, output, prompt } = await resident(t, api.url,
-      undefined, modem ? ["--modem"] : [], append);
+  const { code, output, prompt } = await resident(t, api.url,
+    undefined, [], append);
 
-    assert.equal(code, 0, output);
-    assert.deepEqual(api.failures, []);
-    assert.equal(api.requests.length, 1);
-    const body = api.requests[0];
-    const systems = body.messages.filter((m: any) => m.role === "system");
-    assert.equal(systems.length, 1);
-    const guidance = modem ? "\n\n" + await readFile(
-      join(root, "agent/prompts/modem.md"), "utf8") : "";
-    assert.equal(systems[0].content,
-      `${prompt}${guidance}\n\n${append}\n\n${skillCatalog}`);
-    assert.equal(systems[0].content.includes("A modem is connected"),
-      modem);
-    assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
-      toolNames);
-    assert.ok(!output.includes("A modem is connected"));
-  });
-}
+  assert.equal(code, 0, output);
+  assert.deepEqual(api.failures, []);
+  assert.equal(api.requests.length, 1);
+  const body = api.requests[0];
+  const systems = body.messages.filter((m: any) => m.role === "system");
+  assert.equal(systems.length, 1);
+  assert.equal(systems[0].content,
+    `${prompt}\n\n${append}\n\n${skillCatalog}`);
+  assert.ok(systems[0].content.includes("A modem is connected"));
+  assert.deepEqual(body.tools.map((tool: any) => tool.function.name),
+    toolNames);
+  assert.ok(!output.includes("A modem is connected"));
+});
 
 test("invalid profile append stops before inference", async (t) => {
   const api = await apiFixture(() => []);
