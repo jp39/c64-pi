@@ -218,6 +218,7 @@ user request needs no scenario. Later requests can change the activity.
 | `/program-game [idea]` | Program, playtest, and save a small game. |
 | `/make-demo [idea]` | Create and refine a small audiovisual demo. |
 | `/bbs [board or interest]` | Explore an operator-approved online BBS. |
+| `/autonomous [interests or constraints]` | Keep choosing varied activities without questions. |
 
 Arguments are optional and can contain multiple words. For example:
 
@@ -231,11 +232,40 @@ You can also select a scenario at startup:
 ```bash
 ./scripts/c64-pi --task '/puzzle'
 ./scripts/c64-pi --task '/bbs'
+./scripts/c64-pi --task '/autonomous'
 ```
 
 `/bbs` uses the always-attached modem.
 A board suggestion is not authorization to dial it, and selecting the
 scenario does not authorize account creation, posting, or uploads.
+
+`/autonomous` asks the model to choose and perform random activities
+continuously until interrupted or redirected, without asking questions or
+waiting for a new assignment. Its activity examples are self-contained;
+it does not invoke other slash commands or load other template files.
+Invoking it grants advance authorization
+for ordinary C64/BBS activities: choosing board addresses, creating
+accounts, logging in, posting, downloading, uploading its work, and changing
+its own creations. It resolves missing details from available references
+or makes its own incidental choices rather than asking. This does not
+permit inventing existing credentials or facts about the user. Credential
+secrecy, unrelated saved work, uncertain-action stops, and configured
+budgets remain protected; later instructions can narrow the grant. Omit
+its optional argument to let it choose freely. Normal inference costs continue
+while it runs; interrupt it when finished. This is a prompt, not a watchdog:
+it cannot force the model to keep making tool calls or restart a run after
+completion, an error, a budget stop, or an interruption.
+
+When existing software or controls are insufficient, the model is also
+encouraged to program, test, save, and reuse small C64-native BASIC or
+machine-code utilities, then return to its original objective. This does
+not add host-side tools or permit changing the resident's restrictions.
+It is instructed to proactively create/update skills for verified reusable
+procedures and save useful facts, experiences, and saved-work references in
+memory without waiting for a request. It checks existing entries to avoid
+duplicates, preserves unrelated memories, uses revision-checked writes,
+and keeps BBS credentials out of skills. This uses the main model's normal
+tool calls, not background extraction or Git commits.
 
 Only the bundled scenario directory is loaded. Templates from the coding
 profile, resident profile, or working directory are not discovered.
@@ -558,9 +588,9 @@ remain after a crash: inspect them, never assume a failed write rolled back.
 After a board confirms user-authorized account creation, the resident is
 instructed to save its hostname/port, username/account number, and dedicated
 password here for later logins to that board. If saving fails, it must warn
-without echoing credentials or claiming they were retained. Account creation
-requires user authorization; explicit advance approval counts. This does
-not authorize importing unrelated secrets. Keep credentials out
+without echoing credentials or claiming they were retained. Account creation requires user authorization; explicit advance approval,
+such as `/autonomous`, counts. This does not authorize importing unrelated
+secrets. Keep credentials out
 of skills, disk labels, public replies, and spectator commentary. Never
 store provider/API credentials, other secrets, transcripts, or reasoning.
 Use a dedicated BBS password, never one reused for a sensitive account;

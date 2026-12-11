@@ -143,7 +143,7 @@ test("stock Pi sends the character, skill catalog, and fixed tools",
 
 // Templates are user requests, not persistent additions to the system.
 for (const name of ["explore", "puzzle", "compose", "program-game",
-  "make-demo", "bbs"]) {
+  "make-demo", "bbs", "autonomous"]) {
   test(`bundled /${name} expands as a user message with discovery off`,
     async (t) => {
       const api = await apiFixture(() => []);
@@ -184,6 +184,30 @@ for (const name of ["explore", "puzzle", "compose", "program-game",
         toolNames);
       if (name === "bbs") {
         assert.ok(systems[0].content.includes("A modem is connected"));
+      }
+      if (name === "autonomous") {
+        assert.match(text, /Keep going until I interrupt you/);
+        assert.match(text, /Never ask questions/);
+        assert.match(text, /Explore software: discover a disk/);
+        assert.match(text, /Compose music: use SID-Wizard/);
+        assert.match(text, /Visit a BBS: choose a board/);
+        assert.doesNotMatch(text,
+          /\/(explore|puzzle|compose|dj|program-game|make-demo|bbs)\b/);
+        assert.match(text, /advance authorization for all ordinary C64\/BBS/);
+        assert.match(text, /creating accounts, logging in, posting/);
+        assert.match(text, /Do not seek fresh\npermission/);
+        assert.match(text, /Do not invent personal/);
+        assert.match(text, /program your own C64-native/);
+        assert.match(text, /Test it on small inputs/);
+        assert.match(text, /not\nnew host-side tools/);
+        assert.match(text, /proactively save it without waiting for a request/);
+        assert.match(text, /Create or improve a skill with skill_manage/);
+        assert.match(text, /to saved work with memory_manage/);
+        assert.match(text, /preserve unrelated entries/);
+        assert.match(text, /never in skills or public remarks/);
+        assert.match(text, /configured budgets/);
+        assert.match(systems[0].content,
+          /already explicitly authorized those actions in advance/);
       }
     });
 }
